@@ -19,6 +19,7 @@ export interface RoomLightControl {
   bulbMat?: THREE.MeshStandardMaterial;
   dayIntensity: number;
   nightIntensity: number;
+  role?: "daliz" | "hammom" | "zal";
 }
 
 export interface InteractiveDoor {
@@ -69,12 +70,13 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     distance: number,
     dayIntensity: number,
     nightIntensity: number,
-    bulbMat?: THREE.MeshStandardMaterial
+    bulbMat?: THREE.MeshStandardMaterial,
+    role?: "daliz" | "hammom" | "zal"
   ) => {
     const pt = new THREE.PointLight(color, dayIntensity, distance);
     pt.position.set(x, y, z);
     group.add(pt);
-    lights.push({ light: pt, bulbMat, dayIntensity, nightIntensity });
+    lights.push({ light: pt, bulbMat, dayIntensity, nightIntensity, role });
   };
 
   const darkWood = new THREE.MeshStandardMaterial({ color: "#4A2B13", roughness: 0.78 });
@@ -274,7 +276,7 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     emissiveIntensity: 0.7,
   });
   addMesh(group, new THREE.SphereGeometry(0.095, 12, 12), dalizBulbMat, 9.3, 2.50, 8.5, false);
-  registerLight(9.3, 2.40, 8.5, "#FFF3D6", 11, 0.85, 3.6, dalizBulbMat);
+  registerLight(9.3, 2.40, 8.5, "#FFF3D6", 11, 0.85, 3.6, dalizBulbMat, "daliz");
 
   // =========================================================================
   // 2. OSHXONA (x [6.4, 9.7], z [0.0, 4.4] + x [9.7, 12.2], z [2.3, 4.4])
@@ -287,27 +289,27 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
   addMesh(group, new THREE.BoxGeometry(0.70, 0.02, 0.69), glossyBlack, 6.84, 1.20, 3.88, false);
   addMesh(group, new THREE.BoxGeometry(0.64, 0.44, 0.64), glossyWhite, 6.82, 2.14, 3.88);
 
-  // Long kitchen counter along West wall (x=6.48..7.10)
-  addMesh(group, new THREE.BoxGeometry(0.62, 0.85, 2.55), beigeWood, 6.81, 0.425, 2.15);
-  addMesh(group, new THREE.BoxGeometry(0.66, 0.05, 2.58), glossyBlack, 6.82, 0.875, 2.15);
-  addMesh(group, new THREE.BoxGeometry(0.03, 0.64, 2.58), glossyBlack, 6.50, 1.22, 2.15);
-  for (const hz of [1.15, 1.65, 2.15, 2.65, 3.15]) {
+  // Long kitchen counter along West wall (x=6.48..7.10, z=0.92..3.04 leaving z=3.36 clear for vent!)
+  addMesh(group, new THREE.BoxGeometry(0.62, 0.85, 2.12), beigeWood, 6.81, 0.425, 1.98);
+  addMesh(group, new THREE.BoxGeometry(0.66, 0.05, 2.16), glossyBlack, 6.82, 0.875, 1.98);
+  addMesh(group, new THREE.BoxGeometry(0.03, 0.64, 2.16), glossyBlack, 6.50, 1.22, 1.98);
+  for (const hz of [1.12, 1.56, 2.00, 2.44, 2.88]) {
     addMesh(group, new THREE.BoxGeometry(0.03, 0.18, 0.022), glossyBlack, 7.13, 0.68, hz, false);
   }
-  addMesh(group, new THREE.BoxGeometry(0.45, 0.02, 0.56), silverMetal, 6.84, 0.905, 2.15, false);
+  addMesh(group, new THREE.BoxGeometry(0.45, 0.02, 0.56), silverMetal, 6.84, 0.905, 1.98, false);
   addMesh(
     group,
     new THREE.CylinderGeometry(0.014, 0.014, 0.18, 8),
     new THREE.MeshStandardMaterial({ color: "#15803D", roughness: 0.35 }),
     6.64,
     0.99,
-    2.15
+    1.98
   );
 
   // Upper wall cabinets
-  addMesh(group, new THREE.BoxGeometry(0.38, 0.76, 1.98), glossyWhite, 6.69, 1.92, 2.40);
-  addMesh(group, new THREE.BoxGeometry(0.38, 0.76, 0.54), frostedGlassMat, 6.69, 1.92, 1.12);
-  for (const hz of [1.56, 2.04, 2.52, 3.0]) {
+  addMesh(group, new THREE.BoxGeometry(0.38, 0.76, 1.66), glossyWhite, 6.69, 1.92, 2.22);
+  addMesh(group, new THREE.BoxGeometry(0.38, 0.76, 0.52), frostedGlassMat, 6.69, 1.92, 1.08);
+  for (const hz of [1.52, 1.98, 2.44, 2.90]) {
     addMesh(group, new THREE.BoxGeometry(0.03, 0.16, 0.022), glossyBlack, 6.89, 1.72, hz, false);
   }
   addMesh(group, new THREE.BoxGeometry(0.46, 0.68, 0.36), glossyWhite, 7.36, 1.90, 0.28);
@@ -390,17 +392,17 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
   addMesh(group, new THREE.BoxGeometry(0.78, 0.012, 1.10), grayMarbleMat, 10.35, 0.012, 1.48, false);
   addMesh(group, new THREE.BoxGeometry(0.58, 0.012, 0.84), burgundyMat, 11.20, 0.012, 1.50, false);
 
-  // Corner bathtub
-  addMesh(group, new THREE.BoxGeometry(1.34, 0.56, 1.24), pureWhite, 11.42, 0.28, 0.72);
-  addMesh(group, new THREE.BoxGeometry(1.06, 0.04, 0.96), blueWaterMat, 11.40, 0.555, 0.73, false);
+  // Corner bathtub (z=0.06..1.04 leaving z=1.30 clear for Hammom<->Shay vent!)
+  addMesh(group, new THREE.BoxGeometry(1.34, 0.56, 0.98), pureWhite, 11.42, 0.28, 0.56);
+  addMesh(group, new THREE.BoxGeometry(1.06, 0.04, 0.74), blueWaterMat, 11.40, 0.555, 0.57, false);
   addMesh(group, new THREE.BoxGeometry(0.18, 0.08, 0.08), chromeMetal, 10.92, 0.88, 0.14);
-  addMesh(group, new THREE.BoxGeometry(0.22, 0.02, 0.22), chromeMetal, 11.98, 1.04, 0.22);
-  addMesh(group, new THREE.BoxGeometry(0.22, 0.02, 0.22), chromeMetal, 11.98, 1.28, 0.22);
+  addMesh(group, new THREE.BoxGeometry(0.22, 0.02, 0.22), chromeMetal, 11.98, 1.04, 0.20);
+  addMesh(group, new THREE.BoxGeometry(0.22, 0.02, 0.22), chromeMetal, 11.98, 1.28, 0.20);
 
   // Sink + blue oval mirror + toilet along East wall (x=12.1)
-  addMesh(group, new THREE.CylinderGeometry(0.10, 0.13, 0.66, 12), pureWhite, 11.86, 0.33, 1.55);
-  addMesh(group, new THREE.BoxGeometry(0.44, 0.14, 0.54), pureWhite, 11.83, 0.72, 1.55);
-  addMesh(group, new THREE.CylinderGeometry(0.015, 0.015, 0.11, 8), chromeMetal, 11.98, 0.83, 1.55);
+  addMesh(group, new THREE.CylinderGeometry(0.10, 0.13, 0.66, 12), pureWhite, 11.86, 0.33, 1.66);
+  addMesh(group, new THREE.BoxGeometry(0.44, 0.14, 0.48), pureWhite, 11.83, 0.72, 1.66);
+  addMesh(group, new THREE.CylinderGeometry(0.015, 0.015, 0.11, 8), chromeMetal, 11.98, 0.83, 1.66);
 
   const mirrorFrame = addMesh(
     group,
@@ -408,7 +410,7 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     new THREE.MeshStandardMaterial({ color: "#1D4ED8", roughness: 0.4 }),
     12.09,
     1.50,
-    1.55
+    1.66
   );
   mirrorFrame.rotation.z = Math.PI / 2;
   mirrorFrame.scale.set(1.3, 1, 0.9);
@@ -418,15 +420,15 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     new THREE.MeshStandardMaterial({ color: "#BAE6FD", roughness: 0.1, metalness: 0.6 }),
     12.08,
     1.50,
-    1.55,
+    1.66,
     false
   );
   mirrorGlass.rotation.z = Math.PI / 2;
   mirrorGlass.scale.set(1.25, 1, 0.85);
-  addMesh(group, new THREE.BoxGeometry(0.11, 0.02, 0.38), frostedGlassMat, 12.02, 1.14, 1.55);
+  addMesh(group, new THREE.BoxGeometry(0.11, 0.02, 0.38), frostedGlassMat, 12.02, 1.14, 1.66);
 
-  addMesh(group, new THREE.BoxGeometry(0.20, 0.72, 0.38), pureWhite, 11.98, 0.36, 2.02);
-  addMesh(group, new THREE.CylinderGeometry(0.18, 0.15, 0.40, 14), pureWhite, 11.75, 0.20, 2.02);
+  addMesh(group, new THREE.BoxGeometry(0.20, 0.72, 0.36), pureWhite, 11.98, 0.36, 2.06);
+  addMesh(group, new THREE.CylinderGeometry(0.18, 0.15, 0.40, 14), pureWhite, 11.75, 0.20, 2.06);
 
   const hammomLedMat = new THREE.MeshStandardMaterial({
     color: "#FFFFFF",
@@ -434,7 +436,7 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     emissiveIntensity: 0.9,
   });
   addMesh(group, new THREE.BoxGeometry(0.46, 0.04, 0.46), hammomLedMat, 10.95, 2.86, 1.15, false);
-  registerLight(10.95, 2.70, 1.15, "#F0F9FF", 8, 0.75, 3.0, hammomLedMat);
+  registerLight(10.95, 2.70, 1.15, "#F0F9FF", 8, 0.75, 3.0, hammomLedMat, "hammom");
 
   // =========================================================================
   // 4. SHAY ZONA (x [12.2, 17.2], z [0.0, 6.7])
@@ -879,16 +881,17 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
   }
 
   // East wall (x=6.30, Photo 3): Wall-mounted TV + outlet socket + Blazer chair + Red-trimmed study desk
-  addMesh(group, new THREE.BoxGeometry(0.05, 0.62, 1.02), glossyBlack, 6.28, 1.56, 1.28);
-  addMesh(group, new THREE.BoxGeometry(0.02, 0.10, 0.16), pureWhite, 6.31, 1.54, 1.94, false); // wall socket
+  // Spaced so z=3.36 stays open for the Room 1 <-> Oshxona vent hatch!
+  addMesh(group, new THREE.BoxGeometry(0.05, 0.62, 1.02), glossyBlack, 6.28, 1.56, 0.92);
+  addMesh(group, new THREE.BoxGeometry(0.02, 0.10, 0.16), pureWhite, 6.31, 1.54, 1.56, false); // wall socket
 
   // Chair draped with slate-blue blazer + gray shirt directly under/right of TV (Photo 3)
-  addMesh(group, new THREE.BoxGeometry(0.46, 0.05, 0.46), pureWhite, 5.90, 0.46, 1.62);
+  addMesh(group, new THREE.BoxGeometry(0.46, 0.05, 0.46), pureWhite, 5.90, 0.46, 1.25);
   for (const [cx, cz] of [
-    [5.72, 1.44],
-    [6.08, 1.44],
-    [5.72, 1.80],
-    [6.08, 1.80],
+    [5.72, 1.07],
+    [6.08, 1.07],
+    [5.72, 1.43],
+    [6.08, 1.43],
   ]) {
     addMesh(group, new THREE.BoxGeometry(0.05, 0.46, 0.05), pureWhite, cx, 0.23, cz);
   }
@@ -898,7 +901,7 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     new THREE.MeshStandardMaterial({ color: "#64748B", roughness: 0.8 }),
     6.12,
     0.72,
-    1.62
+    1.25
   );
   addMesh(
     group,
@@ -906,17 +909,17 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     new THREE.MeshStandardMaterial({ color: "#94A3B8", roughness: 0.8 }),
     6.08,
     0.88,
-    1.62
+    1.25
   );
 
-  // Red-trimmed white study desk + upper bookcase hutch (x=5.92, z=3.10) — spaciously clear of doorway z=4.4!
+  // Red-trimmed white study desk + upper bookcase hutch (x=5.96, z=2.36) — leaves z=3.36 vent clear!
   const deskRed = new THREE.MeshStandardMaterial({ color: "#DC2626", roughness: 0.45 });
-  addMesh(group, new THREE.BoxGeometry(0.66, 0.78, 1.42), pureWhite, 5.96, 0.39, 3.10);
-  addMesh(group, new THREE.BoxGeometry(0.68, 0.04, 1.44), deskRed, 5.96, 0.79, 3.10);
-  addMesh(group, new THREE.BoxGeometry(0.04, 0.48, 0.44), deskRed, 5.62, 0.28, 3.55);
+  addMesh(group, new THREE.BoxGeometry(0.66, 0.78, 1.32), pureWhite, 5.96, 0.39, 2.36);
+  addMesh(group, new THREE.BoxGeometry(0.68, 0.04, 1.34), deskRed, 5.96, 0.79, 2.36);
+  addMesh(group, new THREE.BoxGeometry(0.04, 0.48, 0.44), deskRed, 5.62, 0.28, 2.78);
   // Upper bookshelf hutch
-  addMesh(group, new THREE.BoxGeometry(0.36, 0.86, 1.04), pureWhite, 6.10, 1.24, 2.92);
-  addMesh(group, new THREE.BoxGeometry(0.38, 0.34, 0.40), deskRed, 6.08, 1.42, 2.64);
+  addMesh(group, new THREE.BoxGeometry(0.36, 0.86, 0.98), pureWhite, 6.10, 1.24, 2.20);
+  addMesh(group, new THREE.BoxGeometry(0.38, 0.34, 0.38), deskRed, 6.08, 1.42, 1.94);
   for (let b = 0; b < 5; b++) {
     addMesh(
       group,
@@ -924,12 +927,12 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
       b % 2 === 0 ? deskRed : glossyBlack,
       6.06,
       0.98,
-      2.65 + b * 0.14
+      1.95 + b * 0.14
     );
   }
   // Red-topped stool tucked cleanly
-  addMesh(group, new THREE.BoxGeometry(0.36, 0.44, 0.38), pureWhite, 5.62, 0.22, 3.02);
-  addMesh(group, new THREE.BoxGeometry(0.38, 0.04, 0.40), deskRed, 5.62, 0.44, 3.02);
+  addMesh(group, new THREE.BoxGeometry(0.36, 0.44, 0.38), pureWhite, 5.62, 0.22, 2.28);
+  addMesh(group, new THREE.BoxGeometry(0.38, 0.04, 0.40), deskRed, 5.62, 0.44, 2.28);
 
   const r1BulbMat = new THREE.MeshStandardMaterial({
     color: "#FFFBEB",
@@ -1238,6 +1241,25 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
     addMesh(group, new THREE.BoxGeometry(0.05, 0.45, 0.05), pureWhite, cx, 0.225, cz);
   }
 
+  // Low wooden shelf + folded dark ko‘rpacha stack in Room 3 East corner (hiding anchor!)
+  addMesh(group, new THREE.BoxGeometry(0.56, 0.92, 1.16), warmWood, 21.18, 0.46, 4.65);
+  addMesh(
+    group,
+    new THREE.BoxGeometry(0.48, 0.18, 0.92),
+    new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.88 }),
+    20.75,
+    0.10,
+    4.65
+  );
+  addMesh(
+    group,
+    new THREE.BoxGeometry(0.46, 0.16, 0.86),
+    new THREE.MeshStandardMaterial({ color: "#475569", roughness: 0.88 }),
+    20.75,
+    0.27,
+    4.65
+  );
+
   const r3BulbMat = new THREE.MeshStandardMaterial({
     color: "#FFFBEB",
     emissive: "#FEF08A",
@@ -1336,7 +1358,7 @@ export function buildAllFurnishings(group: THREE.Group): FurnishingsResult {
   for (const cx of [14.7, 19.0]) {
     addMesh(group, new THREE.CylinderGeometry(0.015, 0.015, 0.42, 6), goldMetal, cx, 2.76, 8.95, false);
     addMesh(group, new THREE.CylinderGeometry(0.32, 0.20, 0.24, 12), chandelierMat, cx, 2.50, 8.95, false);
-    registerLight(cx, 2.35, 8.95, "#FFF3D6", 11, 0.75, 3.8, chandelierMat);
+    registerLight(cx, 2.35, 8.95, "#FFF3D6", 11, 0.75, 3.8, chandelierMat, "zal");
   }
 
   return { lights, doors };

@@ -10,16 +10,25 @@ import {
   DoorOpen,
   Eye,
   EyeOff,
+  Flashlight,
   Footprints,
+  KeyRound,
   Layers,
-  Lock,
+  Lightbulb,
   Moon,
   RotateCcw,
+  ShieldAlert,
   Skull,
+  Smartphone,
   Sun,
   Tag,
+  Trophy,
   User,
   Users,
+  Utensils,
+  Volume2,
+  VolumeX,
+  X,
 } from "lucide-react";
 import {
   HOUSE_DEPTH,
@@ -62,7 +71,61 @@ import {
   PLAYER_RADIUS,
   resolvePlayerCollision,
 } from "@/lib/housePhysics";
-import { playClick, playDoorSwing, playFootstep } from "@/lib/sound";
+import { useApp } from "@/components/AppContext";
+import {
+  playClick,
+  playCookingSizzle,
+  playDoorSwing,
+  playFlashlightClick,
+  playFootstep,
+  playGateUnlock,
+  playKeyPickup,
+  playVentWhoosh,
+  unlockBaseSound,
+} from "@/lib/sound";
+import {
+  isHorrorAudioUnlocked,
+  playAmbientDrone,
+  playCreepyLaugh,
+  playGlassCrash,
+  playJumpscareSting,
+  playMonsterScream,
+  playMonsterStep,
+  playOminousSting,
+  setHorrorAudioEnabled,
+  stopAmbientDrone,
+  stopHeartbeat,
+  unlockHorrorAudio,
+  updateHeartbeat,
+} from "@/lib/horrorAudio";
+import {
+  buildHorrorSceneProps,
+  createInitialMonsterConfig,
+  GATE_INTERACT_POS,
+  getPartnerVent,
+  getRoomEscapeTip,
+  HIDING_SPOTS,
+  MONSTER_ENABLED,
+  pickRoundKeySpots,
+  spawnDebrisShards,
+  STOVE_INTERACT_POS,
+  VENT_ENDPOINTS,
+  type HidingSpotDef,
+  type HorrorMonsterConfig,
+  type HorrorSceneRefs,
+  type KeySpotDef,
+  type VentEndpoint,
+} from "@/lib/houseHorror";
+import {
+  createHorrorMonster,
+  findNearestWaypointId,
+  findWaypointPath,
+  hasClearLineOfSight,
+  PATROL_WAYPOINTS,
+  type HorrorMonsterController,
+  type MonsterAnimMode,
+  type WaypointNode,
+} from "@/lib/houseMonster";
 
 const HOUSE_CENTER = new THREE.Vector3(HOUSE_WIDTH / 2, 0.25, HOUSE_DEPTH / 2);
 const CAM_3D_POS = new THREE.Vector3(10.8, 17.8, 24.0);
@@ -70,8 +133,65 @@ const CAM_2D_POS = new THREE.Vector3(10.8, 27.5, HOUSE_DEPTH / 2 + 0.001);
 const SPAWN_POS = { x: 9.3, y: 0.0, z: 10.1 };
 const FULL_WALL_HEIGHT = 3.15;
 
-type AppMode = "selector" | "tour" | "orbit";
+type AppMode = "selector" | "tour" | "horror" | "orbit";
 type TourCamMode = "first" | "third" | "plan";
+
+type HorrorPrompt =
+  | { kind: "unhide"; label: string }
+  | { kind: "key"; label: string; spot: KeySpotDef }
+  | { kind: "gate_escape"; label: string }
+  | { kind: "gate_locked"; label: string }
+  | { kind: "vent"; label: string; endpoint: VentEndpoint }
+  | { kind: "hide"; label: string; spot: HidingSpotDef }
+  | { kind: "cook" ; label: string }
+  | { kind: "cook_cooldown"; label: string };
+
+function getMobileActionLabel(prompt: HorrorPrompt | null): string {
+  if (!prompt) return "Harakat";
+  switch (prompt.kind) {
+    case "hide":
+      return "Yashirin";
+    case "unhide":
+      return "Chiqish";
+    case "key":
+      return "Kalit";
+    case "vent":
+      return "Tunel";
+    case "cook":
+      return "Ovqat";
+    case "gate_escape":
+      return "Ochish";
+    case "gate_locked":
+      return "Qulfli";
+    case "cook_cooldown":
+      return "Kutish";
+  }
+}
+
+function MonsterHuntBanner({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <div className="pointer-events-none fixed top-16 left-1/2 z-30 -translate-x-1/2 animate-bounce">
+      <div className="inline-flex items-center gap-2 rounded-2xl border border-red-500/50 bg-red-950/90 px-4 py-2 text-xs font-extrabold text-red-200 shadow-xl backdrop-blur-md">
+        <ShieldAlert className="h-4 w-4 text-red-400" />
+        <span>{text}</span>
+      </div>
+    </div>
+  );
+}
+
+function RedJumpscareOverlay({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <div className="pointer-events-none fixed inset-0 z-50 bg-[radial-gradient(circle,rgba(220,38,38,0.18)_20%,rgba(127,29,29,0.88)_100%)]" />
+  );
+}
+
+function formatTimeMMSS(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
 
 interface CameraPreset {
   id: string;
@@ -649,8 +769,10 @@ function buildWallsGroup(targetGroup: THREE.Group, wallHeight: number) {
 }
 
 export default function HouseFloorPlanPage() {
+  const { soundEnabled, toggleSound } = useApp();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const hemiRef = useRef<THREE.HemisphereLight | null>(null);
   const dirRef = useRef<THREE.DirectionalLight | null>(null);
@@ -660,7 +782,11 @@ export default function HouseFloorPlanPage() {
   const ceilingGroupRef = useRef<THREE.Group | null>(null);
   const labelsGroupRef = useRef<THREE.Group | null>(null);
   const characterRef = useRef<BlockyCharacterController | null>(null);
+  const monsterRef = useRef<HorrorMonsterController | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const flashlightRef = useRef<THREE.SpotLight | null>(null);
+  const flashTargetRef = useRef<THREE.Object3D | null>(null);
+  const horrorRefsRef = useRef<HorrorSceneRefs | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const camTargetAnimRef = useRef<{
     pos: THREE.Vector3;
@@ -692,10 +818,139 @@ export default function HouseFloorPlanPage() {
     y: 0,
   });
 
+  // Horror Rejim UI state
+  const [flashlightOn, setFlashlightOn] = useState(true);
+  const [isCrouched, setIsCrouched] = useState(false);
+  const [isHiddenState, setIsHiddenState] = useState(false);
+  const [hidingStyle, setHidingStyle] = useState<"slat" | "under">("under");
+  const [collectedKeyIds, setCollectedKeyIds] = useState<string[]>([]);
+  const [horrorPrompt, setHorrorPrompt] = useState<HorrorPrompt | null>(null);
+  const [cookingProgress, setCookingProgress] = useState<number | null>(null);
+  const [foodDistractionSec, setFoodDistractionSec] = useState(0);
+  const [horrorToast, setHorrorToast] = useState<string | null>(null);
+  const [monsterAlertText, setMonsterAlertText] = useState<string | null>(null);
+  const [hintCooldown, setHintCooldown] = useState(0);
+  const [activeHintCard, setActiveHintCard] = useState<{
+    riddle: string;
+    tip: string;
+  } | null>(null);
+  const [ventFading, setVentFading] = useState(false);
+  const [horrorElapsedSec, setHorrorElapsedSec] = useState(0);
+  const [horrorVictory, setHorrorVictory] = useState<{
+    timeSec: number;
+  } | null>(null);
+  const [horrorGameOver, setHorrorGameOver] = useState(false);
+  const [horrorStatusLabel, setHorrorStatusLabel] = useState("Xavfsiz: 20s");
+  const [jumpscareActive, setJumpscareActive] = useState(false);
+  const [strobeFlash, setStrobeFlash] = useState(false);
+  const [monsterDangerPulse, setMonsterDangerPulse] = useState(0);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [landscapeTipDismissed, setLandscapeTipDismissed] = useState(false);
+  const isTouchRef = useRef(false);
+
   // High-frequency refs synced with React state for 60fps simulation loop
   const modeStateRef = useRef<{ appMode: AppMode; tourCam: TourCamMode }>({
     appMode: "selector",
     tourCam: "first",
+  });
+  const horrorSimRef = useRef<{
+    activeKeys: KeySpotDef[];
+    collectedIds: Set<string>;
+    flashlightOn: boolean;
+    isCrouched: boolean;
+    crouchEyeY: number;
+    isHidden: boolean;
+    activeHideSpot: HidingSpotDef | null;
+    savedYaw: number;
+    ventBusy: boolean;
+    cookingTimer: number;
+    cookingActive: boolean;
+    foodDistractionTimer: number;
+    foodCooldown: number;
+    hintCooldown: number;
+    hintDisplayTimer: number;
+    elapsedSec: number;
+    victory: boolean;
+    lastPromptKey: string;
+    lastFoodSecRounded: number;
+    lastElapsedRounded: number;
+    lastHintCooldownRounded: number;
+    monster: HorrorMonsterConfig;
+    huntAnnounced: boolean;
+    monsterSpawned: boolean;
+    mx: number;
+    my: number;
+    mz: number;
+    myaw: number;
+    patrolQueue: WaypointNode[];
+    subState: "patrol" | "tilt_stop" | "chase" | "eat" | "jumpscare";
+    tiltTimer: number;
+    chaseTimeout: number;
+    lastSeenUnhiddenAt: number;
+    watchedHide: boolean;
+    distantScreamTimer: number;
+    shatterTimer: number;
+    microShakeTimer: number;
+    jumpscareTimer: number;
+    gameOver: boolean;
+    lastStatusBadge: string;
+    flashYaw: number;
+    flashPitch: number;
+    blackoutNextTimer: number;
+    blackoutRemain: number;
+    heartbeatTimer: number;
+    monsterStepTimer: number;
+    lastDangerRounded: number;
+  }>({
+    activeKeys: [],
+    collectedIds: new Set<string>(),
+    flashlightOn: true,
+    isCrouched: false,
+    crouchEyeY: 1.62,
+    isHidden: false,
+    activeHideSpot: null,
+    savedYaw: 0,
+    ventBusy: false,
+    cookingTimer: 0,
+    cookingActive: false,
+    foodDistractionTimer: 0,
+    foodCooldown: 0,
+    hintCooldown: 0,
+    hintDisplayTimer: 0,
+    elapsedSec: 0,
+    victory: false,
+    lastPromptKey: "",
+    lastFoodSecRounded: 0,
+    lastElapsedRounded: 0,
+    lastHintCooldownRounded: 0,
+    monster: createInitialMonsterConfig(),
+    huntAnnounced: false,
+    monsterSpawned: false,
+    mx: 9.3,
+    my: 0,
+    mz: 9.0,
+    myaw: 0,
+    patrolQueue: [],
+    subState: "patrol",
+    tiltTimer: 0,
+    chaseTimeout: 0,
+    lastSeenUnhiddenAt: -999,
+    watchedHide: false,
+    distantScreamTimer: 28,
+    shatterTimer: 20,
+    microShakeTimer: 0,
+    jumpscareTimer: 0,
+    gameOver: false,
+    lastStatusBadge: "",
+    flashYaw: 0,
+    flashPitch: -0.03,
+    blackoutNextTimer: 38,
+    blackoutRemain: 0,
+    heartbeatTimer: 0.4,
+    monsterStepTimer: 0.4,
+    lastDangerRounded: 0,
   });
   const simRef = useRef({
     px: SPAWN_POS.x,
@@ -717,6 +972,17 @@ export default function HouseFloorPlanPage() {
   });
   const joyPointerIdRef = useRef<number | null>(null);
   const joyOriginRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setHorrorToast(msg);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setHorrorToast(null);
+    }, 3600);
+  }, []);
 
   const toggleNearestDoor = useCallback(() => {
     const { px, pz } = simRef.current;
@@ -752,22 +1018,294 @@ export default function HouseFloorPlanPage() {
     });
   }, []);
 
-  const startEkskursiya = useCallback(() => {
+  const toggleFlashlight = useCallback(() => {
+    const hs = horrorSimRef.current;
+    hs.flashlightOn = !hs.flashlightOn;
+    setFlashlightOn(hs.flashlightOn);
+    playFlashlightClick();
+  }, []);
+
+  const toggleCrouch = useCallback(() => {
+    const hs = horrorSimRef.current;
+    if (hs.isHidden) return;
+    hs.isCrouched = !hs.isCrouched;
+    setIsCrouched(hs.isCrouched);
+  }, []);
+
+  const triggerHint = useCallback(() => {
+    const hs = horrorSimRef.current;
+    if (hs.hintCooldown > 0 || hs.victory || hs.gameOver) return;
     playClick();
+
+    const uncollected = hs.activeKeys.filter((k) => !hs.collectedIds.has(k.id));
+    const riddle =
+      uncollected.length > 0
+        ? uncollected[Math.floor(Math.random() * uncollected.length)].riddle
+        : "Barcha 3 ta kalit topildi! Endi Dahlizdagi asosiy darvozaga boring!";
+    const tip = getRoomEscapeTip(simRef.current.lastRoomId);
+
+    hs.hintCooldown = 18;
+    hs.hintDisplayTimer = 7;
+    hs.lastHintCooldownRounded = 18;
+    setHintCooldown(18);
+    setActiveHintCard({ riddle, tip });
+  }, []);
+
+  const handleHorrorAction = useCallback(() => {
+    const hs = horrorSimRef.current;
+    const s = simRef.current;
+    if (hs.victory || hs.gameOver || hs.subState === "jumpscare" || hs.ventBusy) return;
+
+    // 1. Exit hiding if hidden
+    if (hs.isHidden && hs.activeHideSpot) {
+      const spot = hs.activeHideSpot;
+      s.px = spot.exitPos[0];
+      s.pz = spot.exitPos[1];
+      s.py = getTapchanSurfaceY(s.px, s.pz);
+      s.yaw = hs.savedYaw;
+      s.pitch = -0.02;
+      hs.isHidden = false;
+      hs.activeHideSpot = null;
+      setIsHiddenState(false);
+      playClick();
+      return;
+    }
+
+    // 2. Priority 1: Pick up uncollected key
+    for (const k of hs.activeKeys) {
+      if (hs.collectedIds.has(k.id)) continue;
+      if (Math.hypot(s.px - k.pos[0], s.pz - k.pos[2]) < 1.55) {
+        hs.collectedIds.add(k.id);
+        const mesh = horrorRefsRef.current?.keyMeshes.get(k.id);
+        if (mesh) mesh.visible = false;
+        const arr = Array.from(hs.collectedIds);
+        setCollectedKeyIds(arr);
+        playKeyPickup();
+        showToast(
+          arr.length >= 3
+            ? "3/3 kalit topildi! Endi Dahliz darvozasidan qoching!"
+            : `Kalit topildi! (${arr.length}/3)`
+        );
+        return;
+      }
+    }
+
+    // 3. Priority 2: Main gate DARVOZA (if 3/3 keys collected)
+    if (Math.hypot(s.px - GATE_INTERACT_POS.x, s.pz - GATE_INTERACT_POS.z) < 1.8) {
+      if (hs.collectedIds.size >= 3) {
+        hs.victory = true;
+        playGateUnlock();
+        stopAmbientDrone();
+        stopHeartbeat();
+        if (document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
+        setHorrorVictory({ timeSec: Math.round(hs.elapsedSec) });
+      } else {
+        playClick();
+        showToast(`Darvoza qulflangan! Yana ${3 - hs.collectedIds.size} ta kalit kerak.`);
+      }
+      return;
+    }
+
+    // 4. Priority 3: Vent tunnels
+    for (const ep of VENT_ENDPOINTS) {
+      if (Math.hypot(s.px - ep.hatchPos[0], s.pz - ep.hatchPos[2]) < 1.35) {
+        const partner = getPartnerVent(ep);
+        if (!partner) return;
+        hs.ventBusy = true;
+        setVentFading(true);
+        playVentWhoosh();
+        window.setTimeout(() => {
+          s.px = partner.exitPos[0];
+          s.pz = partner.exitPos[1];
+          s.py = getTapchanSurfaceY(s.px, s.pz);
+          s.yaw = partner.exitYaw;
+          s.pitch = 0;
+          const room = detectRoomInfo(s.px, s.pz);
+          s.lastRoomId = room.id;
+          setCurrentRoomName(room.label);
+        }, 220);
+        window.setTimeout(() => {
+          setVentFading(false);
+          hs.ventBusy = false;
+        }, 460);
+        return;
+      }
+    }
+
+    // 5. Priority 4: Hiding spots (with Granny rule: check if monster saw within 2.5s)
+    for (const spot of HIDING_SPOTS) {
+      const radius = spot.triggerRadius ?? 1.55;
+      if (Math.hypot(s.px - spot.triggerPos[0], s.pz - spot.triggerPos[2]) < radius) {
+        hs.savedYaw = s.yaw;
+        hs.isHidden = true;
+        hs.activeHideSpot = spot;
+        hs.watchedHide =
+          hs.monsterSpawned &&
+          hs.foodDistractionTimer <= 0 &&
+          hs.elapsedSec - hs.lastSeenUnhiddenAt <= 2.5;
+        s.yaw = spot.peekBaseYaw;
+        s.pitch = spot.peekBasePitch;
+        setHidingStyle(spot.slatStyle);
+        setIsHiddenState(true);
+        playClick();
+        return;
+      }
+    }
+
+    // 6. Priority 5: Kitchen stove distraction
+    if (Math.hypot(s.px - STOVE_INTERACT_POS.x, s.pz - STOVE_INTERACT_POS.z) < 1.75) {
+      if (!hs.cookingActive && hs.foodCooldown <= 0) {
+        hs.cookingActive = true;
+        hs.cookingTimer = 3.0;
+        setCookingProgress(0);
+        playCookingSizzle();
+      }
+    }
+  }, [showToast]);
+
+  const startEkskursiya = useCallback(() => {
+    void unlockBaseSound();
+    void unlockHorrorAudio();
+    playClick();
+    stopAmbientDrone();
     simRef.current.px = SPAWN_POS.x;
     simRef.current.py = SPAWN_POS.y;
     simRef.current.pz = SPAWN_POS.z;
     simRef.current.yaw = 0;
     simRef.current.pitch = -0.04;
     simRef.current.stepAccum = 0;
+    simRef.current.joyX = 0;
+    simRef.current.joyY = 0;
+    simRef.current.lookTouchId = null;
     simRef.current.lastRoomId = "daliz";
+    setJoystickThumb({ x: 0, y: 0 });
     setCurrentRoomName("Dahliz");
     setTourCam("first");
     setAppMode("tour");
   }, []);
 
+  const startHorror = useCallback(() => {
+    void unlockBaseSound();
+    playClick();
+    const scene = sceneRef.current;
+    if (horrorRefsRef.current && scene) {
+      disposeGroup(horrorRefsRef.current.group);
+      scene.remove(horrorRefsRef.current.group);
+      horrorRefsRef.current = null;
+    }
+
+    const pickedKeys = pickRoundKeySpots();
+    if (scene) {
+      horrorRefsRef.current = buildHorrorSceneProps(scene, pickedKeys);
+    }
+
+    // Reset player inside Daliz near main gate
+    simRef.current.px = SPAWN_POS.x;
+    simRef.current.py = SPAWN_POS.y;
+    simRef.current.pz = SPAWN_POS.z;
+    simRef.current.yaw = 0;
+    simRef.current.pitch = -0.03;
+    simRef.current.stepAccum = 0;
+    simRef.current.joyX = 0;
+    simRef.current.joyY = 0;
+    simRef.current.lookTouchId = null;
+    simRef.current.lastRoomId = "daliz";
+    setJoystickThumb({ x: 0, y: 0 });
+
+    const hs = horrorSimRef.current;
+    hs.activeKeys = pickedKeys;
+    hs.collectedIds = new Set<string>();
+    hs.flashlightOn = true;
+    hs.isCrouched = false;
+    hs.crouchEyeY = 1.62;
+    hs.isHidden = false;
+    hs.activeHideSpot = null;
+    hs.ventBusy = false;
+    hs.cookingTimer = 0;
+    hs.cookingActive = false;
+    hs.foodDistractionTimer = 0;
+    hs.foodCooldown = 0;
+    hs.hintCooldown = 0;
+    hs.hintDisplayTimer = 0;
+    hs.elapsedSec = 0;
+    hs.victory = false;
+    hs.lastPromptKey = "";
+    hs.lastFoodSecRounded = 0;
+    hs.lastElapsedRounded = 0;
+    hs.lastHintCooldownRounded = 0;
+    hs.monster = createInitialMonsterConfig();
+    hs.huntAnnounced = false;
+    hs.monsterSpawned = false;
+    hs.mx = 9.3;
+    hs.my = 0;
+    hs.mz = 9.0;
+    hs.myaw = 0;
+    hs.patrolQueue = [];
+    hs.subState = "patrol";
+    hs.tiltTimer = 0;
+    hs.chaseTimeout = 0;
+    hs.lastSeenUnhiddenAt = -999;
+    hs.watchedHide = false;
+    hs.distantScreamTimer = 26 + Math.random() * 14;
+    hs.shatterTimer = 18 + Math.random() * 12;
+    hs.microShakeTimer = 0;
+    hs.jumpscareTimer = 0;
+    hs.gameOver = false;
+    hs.lastStatusBadge = "";
+    hs.flashYaw = 0;
+    hs.flashPitch = -0.03;
+    hs.blackoutNextTimer = 35 + Math.random() * 15;
+    hs.blackoutRemain = 0;
+    hs.heartbeatTimer = 0.3;
+    hs.monsterStepTimer = 0.4;
+    hs.lastDangerRounded = 0;
+
+    if (monsterRef.current) {
+      monsterRef.current.group.visible = false;
+    }
+
+    // All interior doors start WIDE OPEN
+    doorsRef.current.forEach((d) => {
+      d.isOpen = true;
+      d.progress = 1;
+      d.pivot.rotation.y = d.openAngle;
+    });
+
+    setCurrentRoomName("Dahliz");
+    setFlashlightOn(true);
+    setIsCrouched(false);
+    setIsHiddenState(false);
+    setCollectedKeyIds([]);
+    setHorrorPrompt(null);
+    setCookingProgress(null);
+    setFoodDistractionSec(0);
+    setHintCooldown(0);
+    setActiveHintCard(null);
+    setMonsterAlertText(null);
+    setHorrorElapsedSec(0);
+    setHorrorVictory(null);
+    setHorrorGameOver(false);
+    setJumpscareActive(false);
+    setStrobeFlash(false);
+    setMonsterDangerPulse(0);
+    setHorrorStatusLabel("Xavfsiz: 20s");
+    setAppMode("horror");
+
+    // Unlock & resume Web Audio immediately on user click!
+    void unlockHorrorAudio().then((ok) => {
+      setAudioUnlocked(ok);
+      if (ok && soundEnabled) {
+        playOminousSting();
+        playAmbientDrone();
+      }
+    });
+  }, [soundEnabled]);
+
   const startOrbitMode = useCallback(() => {
     playClick();
+    stopAmbientDrone();
     if (document.pointerLockElement) {
       document.exitPointerLock?.();
     }
@@ -795,12 +1333,31 @@ export default function HouseFloorPlanPage() {
     const camera = new THREE.PerspectiveCamera(58, width / height, 0.08, 140);
     camera.position.copy(CAM_3D_POS);
     cameraRef.current = camera;
+    scene.add(camera);
 
+    // Tight cinematic horror flashlight mounted to camera, target in world space for realistic lag
+    const flashlight = new THREE.SpotLight("#fff4de", 0, 14, 0.42, 0.65, 1.8);
+    flashlight.position.set(0.08, -0.05, -0.06);
+    const flashTarget = new THREE.Object3D();
+    flashTarget.position.set(SPAWN_POS.x, 1.4, SPAWN_POS.z - 5);
+    camera.add(flashlight);
+    scene.add(flashTarget);
+    flashlight.target = flashTarget;
+    flashlightRef.current = flashlight;
+    flashTargetRef.current = flashTarget;
+
+    const isMobileScreen = window.innerWidth < 768 || isTouchRef.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileScreen ? 1.5 : 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = isMobileScreen ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.webkitUserSelect = "none";
+    renderer.domElement.style.userSelect = "none";
+    rendererRef.current = renderer;
     container.appendChild(renderer.domElement);
     canvasRef.current = renderer.domElement;
 
@@ -827,8 +1384,9 @@ export default function HouseFloorPlanPage() {
     const dirLight = new THREE.DirectionalLight("#FFFDF9", 0.9);
     dirLight.position.set(18, 26, 20);
     dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 2048;
-    dirLight.shadow.mapSize.height = 2048;
+    const shadowRes = isMobileScreen ? 1024 : 2048;
+    dirLight.shadow.mapSize.width = shadowRes;
+    dirLight.shadow.mapSize.height = shadowRes;
     dirLight.shadow.camera.near = 2;
     dirLight.shadow.camera.far = 70;
     dirLight.shadow.camera.left = -18;
@@ -973,14 +1531,22 @@ export default function HouseFloorPlanPage() {
     characterRef.current = charController;
     scene.add(charController.group);
 
+    // Tall pale-ash / charcoal long-armed Horror Monster
+    const monsterController = createHorrorMonster();
+    monsterController.group.visible = false;
+    monsterRef.current = monsterController;
+    scene.add(monsterController.group);
+
     // PointerLock & Mouse-Drag fallback listeners
     const canvas = renderer.domElement;
     const onPointerLockChange = () => {
       setIsPointerLocked(document.pointerLockElement === canvas);
     };
     const onMouseDown = (e: MouseEvent) => {
+      if (isTouchRef.current) return;
       const { appMode: am, tourCam: tc } = modeStateRef.current;
-      if (am !== "tour" || tc === "plan") return;
+      if ((am !== "tour" || tc === "plan") && am !== "horror") return;
+      if (am === "horror" && horrorSimRef.current.victory) return;
       simRef.current.isMouseDragging = true;
       if (e.button === 0 && document.pointerLockElement !== canvas) {
         try {
@@ -994,14 +1560,20 @@ export default function HouseFloorPlanPage() {
       simRef.current.isMouseDragging = false;
     };
     const onMouseMove = (e: MouseEvent) => {
+      if (isTouchRef.current) return;
       const { appMode: am, tourCam: tc } = modeStateRef.current;
-      if (am !== "tour" || tc === "plan") return;
+      if ((am !== "tour" || tc === "plan") && am !== "horror") return;
+      if (am === "horror" && horrorSimRef.current.victory) return;
       if (document.pointerLockElement === canvas || simRef.current.isMouseDragging) {
-        simRef.current.yaw -= e.movementX * 0.0024;
-        simRef.current.pitch = Math.max(
-          -1.22,
-          Math.min(1.22, simRef.current.pitch - e.movementY * 0.0022)
-        );
+        const s = simRef.current;
+        const hs = horrorSimRef.current;
+        s.yaw -= e.movementX * 0.0024;
+        s.pitch = Math.max(-1.22, Math.min(1.22, s.pitch - e.movementY * 0.0022));
+        if (am === "horror" && hs.isHidden && hs.activeHideSpot) {
+          const baseY = hs.activeHideSpot.peekBaseYaw;
+          s.yaw = Math.max(baseY - 0.55, Math.min(baseY + 0.55, s.yaw));
+          s.pitch = Math.max(-0.28, Math.min(0.28, s.pitch));
+        }
       }
     };
 
@@ -1014,6 +1586,8 @@ export default function HouseFloorPlanPage() {
       if (!container) return;
       const w = container.clientWidth || 800;
       const h = container.clientHeight || 600;
+      const isMob = window.innerWidth < 768 || isTouchRef.current;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.5 : 2));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -1079,7 +1653,10 @@ export default function HouseFloorPlanPage() {
           right /= mag;
         }
 
-        const isSprint = s.keys.has("ShiftLeft") || s.keys.has("ShiftRight");
+        const isSprint =
+          s.keys.has("ShiftLeft") ||
+          s.keys.has("ShiftRight") ||
+          Math.hypot(s.joyX, s.joyY) > 0.84;
         const moveSpeed = isSprint ? 3.8 : 2.35;
         const prevX = s.px;
         const prevZ = s.pz;
@@ -1173,6 +1750,643 @@ export default function HouseFloorPlanPage() {
             s.pz + rz * 0.14 + fz * 0.6
           );
         }
+      } else if (am === "horror") {
+        const hs = horrorSimRef.current;
+        const tSec = now * 0.001;
+
+        // Blackout Event every 35-50s (cuts ALL room bulbs for 3.5s + distant scream!)
+        if (!hs.victory && !hs.gameOver) {
+          if (hs.blackoutRemain > 0) {
+            hs.blackoutRemain = Math.max(0, hs.blackoutRemain - dt);
+          } else {
+            hs.blackoutNextTimer -= dt;
+            if (hs.blackoutNextTimer <= 0) {
+              hs.blackoutRemain = 3.5;
+              hs.blackoutNextTimer = 35 + Math.random() * 15;
+              playMonsterScream(0.62);
+              showToast("Elektr uzildi!...");
+            }
+          }
+        }
+
+        // Dim cold-amber stutter flicker in Daliz, Hammom, Zal (or pitch black during Blackout!)
+        const flickWave =
+          0.42 +
+          0.3 * Math.sin(tSec * 8.7) +
+          0.25 * Math.sin(tSec * 23.1);
+        const stutterOff = Math.sin(tSec * 4.3) > 0.88 ? 0.08 : 1.0;
+        roomLightsRef.current.forEach((rl) => {
+          if (hs.blackoutRemain > 0) {
+            rl.light.intensity = 0;
+            if (rl.bulbMat) rl.bulbMat.emissiveIntensity = 0.02;
+          } else if (rl.role === "daliz" || rl.role === "hammom" || rl.role === "zal") {
+            const f = Math.max(0.06, flickWave * stutterOff);
+            rl.light.intensity = 0.72 * f;
+            if (rl.bulbMat) rl.bulbMat.emissiveIntensity = 0.16 + f * 0.55;
+          } else {
+            rl.light.intensity = 0.05;
+            if (rl.bulbMat) rl.bulbMat.emissiveIntensity = 0.06;
+          }
+        });
+
+        // Animate uncollected 3D golden keys
+        if (horrorRefsRef.current) {
+          horrorRefsRef.current.keyMeshes.forEach((mesh, id) => {
+            if (!hs.collectedIds.has(id)) {
+              mesh.rotation.y += dt * 1.9;
+              const spot = hs.activeKeys.find((k) => k.id === id);
+              if (spot) {
+                mesh.position.y = spot.pos[1] + Math.sin(tSec * 3.2) * 0.025;
+              }
+            }
+          });
+        }
+
+        if (hs.subState === "jumpscare" && !hs.gameOver) {
+          const fx = -Math.sin(s.yaw);
+          const fz = -Math.cos(s.yaw);
+          const mCtrl = monsterRef.current;
+          if (mCtrl) {
+            mCtrl.group.visible = true;
+            mCtrl.group.position.set(
+              s.px + fx * 0.82,
+              s.py,
+              s.pz + fz * 0.82
+            );
+            mCtrl.group.rotation.y = s.yaw + Math.PI;
+            mCtrl.animate(dt, "jumpscare", tSec);
+          }
+          if (flashlightRef.current) {
+            flashlightRef.current.intensity = 10.5;
+          }
+          const shakeX = (Math.random() - 0.5) * 0.11;
+          const shakeY = (Math.random() - 0.5) * 0.11;
+          camera.position.set(
+            s.px + shakeX,
+            s.py + hs.crouchEyeY + shakeY,
+            s.pz
+          );
+          camera.lookAt(
+            s.px + fx * 0.82,
+            s.py + 1.88,
+            s.pz + fz * 0.82
+          );
+          hs.jumpscareTimer -= dt;
+          if (hs.jumpscareTimer <= 0) {
+            hs.gameOver = true;
+            stopAmbientDrone();
+            if (document.pointerLockElement) {
+              document.exitPointerLock?.();
+            }
+            setHorrorGameOver(true);
+          }
+        } else if (!hs.victory && !hs.gameOver) {
+          hs.elapsedSec += dt;
+          const elapsedRounded = Math.floor(hs.elapsedSec);
+          if (elapsedRounded !== hs.lastElapsedRounded) {
+            hs.lastElapsedRounded = elapsedRounded;
+            setHorrorElapsedSec(elapsedRounded);
+          }
+
+          // Timers: hint cooldown, hint card auto-hide, food distraction
+          if (hs.hintCooldown > 0) {
+            hs.hintCooldown = Math.max(0, hs.hintCooldown - dt);
+            const hc = Math.ceil(hs.hintCooldown);
+            if (hc !== hs.lastHintCooldownRounded) {
+              hs.lastHintCooldownRounded = hc;
+              setHintCooldown(hc);
+            }
+          }
+          if (hs.hintDisplayTimer > 0) {
+            hs.hintDisplayTimer -= dt;
+            if (hs.hintDisplayTimer <= 0) {
+              hs.hintDisplayTimer = 0;
+              setActiveHintCard(null);
+            }
+          }
+
+          if (hs.cookingActive) {
+            hs.cookingTimer -= dt;
+            const prog = Math.min(1, 1 - hs.cookingTimer / 3.0);
+            setCookingProgress(prog);
+            if (hs.cookingTimer <= 0) {
+              hs.cookingActive = false;
+              hs.foodDistractionTimer = 30;
+              hs.foodCooldown = 45;
+              hs.monster.foodDistractionTimer = 30;
+              if (hs.monster.graceRemaining <= 0) {
+                hs.monster.state = "distracted_by_food";
+                hs.subState = "eat";
+                hs.patrolQueue = [];
+              }
+              if (horrorRefsRef.current) {
+                horrorRefsRef.current.foodPlate.visible = true;
+              }
+              setCookingProgress(null);
+              setFoodDistractionSec(30);
+              showToast("Ovqat tayyor! Maxluq chalg‘itiladi (30s)");
+            }
+          }
+
+          if (hs.foodDistractionTimer > 0) {
+            hs.foodDistractionTimer = Math.max(0, hs.foodDistractionTimer - dt);
+            hs.monster.foodDistractionTimer = hs.foodDistractionTimer;
+            const fr = Math.ceil(hs.foodDistractionTimer);
+            if (fr !== hs.lastFoodSecRounded) {
+              hs.lastFoodSecRounded = fr;
+              setFoodDistractionSec(fr);
+            }
+            if (hs.foodDistractionTimer <= 0) {
+              if (horrorRefsRef.current) {
+                horrorRefsRef.current.foodPlate.visible = false;
+              }
+              if (hs.monster.graceRemaining <= 0) {
+                hs.monster.state = "hunting";
+                hs.subState = "patrol";
+                hs.patrolQueue = [];
+              }
+            }
+          }
+          if (hs.foodCooldown > 0) {
+            hs.foodCooldown = Math.max(0, hs.foodCooldown - dt);
+          }
+
+          // Monster grace period countdown & spawning
+          if (hs.monster.graceRemaining > 0) {
+            hs.monster.graceRemaining = Math.max(0, hs.monster.graceRemaining - dt);
+            const gBadge = `Xavfsiz: ${Math.ceil(hs.monster.graceRemaining)}s`;
+            if (gBadge !== hs.lastStatusBadge) {
+              hs.lastStatusBadge = gBadge;
+              setHorrorStatusLabel(gBadge);
+            }
+            if (hs.monster.graceRemaining <= 0 && !hs.huntAnnounced) {
+              hs.huntAnnounced = true;
+              hs.monster.state =
+                hs.foodDistractionTimer > 0 ? "distracted_by_food" : "hunting";
+              if (MONSTER_ENABLED) {
+                const distDaliz = Math.hypot(s.px - 9.3, s.pz - 9.0);
+                if (distDaliz >= 3.5) {
+                  hs.mx = 9.3;
+                  hs.mz = 9.0;
+                } else {
+                  hs.mx = 14.3;
+                  hs.mz = 8.85;
+                }
+                hs.my = getTapchanSurfaceY(hs.mx, hs.mz);
+                hs.monsterSpawned = true;
+                hs.subState = hs.foodDistractionTimer > 0 ? "eat" : "patrol";
+                hs.patrolQueue = [];
+                if (monsterRef.current) {
+                  monsterRef.current.group.position.set(hs.mx, hs.my, hs.mz);
+                  monsterRef.current.group.visible = true;
+                }
+                playMonsterScream(1.0);
+                setMonsterAlertText("Maxluq ovga chiqdi!");
+                window.setTimeout(() => setMonsterAlertText(null), 4000);
+              }
+            }
+          }
+
+          let distToPlayer = 999;
+
+          // Active Monster AI (when MONSTER_ENABLED && spawned)
+          if (MONSTER_ENABLED && hs.monsterSpawned && monsterRef.current) {
+            const triggerJumpscare = () => {
+              hs.subState = "jumpscare";
+              hs.jumpscareTimer = 1.35;
+              setJumpscareActive(true);
+              setStrobeFlash(true);
+              window.setTimeout(() => setStrobeFlash(false), 85);
+              playJumpscareSting();
+            };
+
+            const nextBadge =
+              hs.foodDistractionTimer > 0
+                ? `Chalg‘idi: ${Math.ceil(hs.foodDistractionTimer)}s`
+                : hs.subState === "chase" || hs.subState === "tilt_stop"
+                ? "TA’QIB!"
+                : "Maxluq uyda";
+            if (nextBadge !== hs.lastStatusBadge) {
+              hs.lastStatusBadge = nextBadge;
+              setHorrorStatusLabel(nextBadge);
+            }
+
+            distToPlayer = Math.hypot(s.px - hs.mx, s.pz - hs.mz);
+
+            // Proximity danger pulse (< 6m) & Dynamic Heartbeat (< 9m)
+            const dangerIntensity =
+              distToPlayer < 6.0 ? Math.min(1, (6.0 - distToPlayer) / 4.5) : 0;
+            const dRound = Math.round(dangerIntensity * 10);
+            if (dRound !== hs.lastDangerRounded) {
+              hs.lastDangerRounded = dRound;
+              setMonsterDangerPulse(dangerIntensity);
+            }
+
+            if (distToPlayer < 9.0) {
+              const hbIntensity = Math.min(1, (9.0 - distToPlayer) / 7.5);
+              updateHeartbeat(hbIntensity);
+            } else {
+              updateHeartbeat(0);
+            }
+
+            // Monster heavy bass footsteps
+            if (hs.subState === "patrol" || hs.subState === "chase") {
+              hs.monsterStepTimer -= dt;
+              if (hs.monsterStepTimer <= 0) {
+                playMonsterStep(distToPlayer);
+                hs.monsterStepTimer = hs.subState === "chase" ? 0.38 : 0.62;
+              }
+            }
+
+            // Distant eerie screams every 25-40s
+            hs.distantScreamTimer -= dt;
+            if (hs.distantScreamTimer <= 0) {
+              hs.distantScreamTimer = 25 + Math.random() * 15;
+              if (hs.subState === "patrol") {
+                playMonsterScream(Math.max(0.35, 1 - distToPlayer / 24));
+              }
+            }
+
+            // Environmental horror ("narsalarni sindirib") every 18-30s away from player
+            hs.shatterTimer -= dt;
+            if (hs.shatterTimer <= 0) {
+              hs.shatterTimer = 18 + Math.random() * 12;
+              if (horrorRefsRef.current) {
+                const farNodes = PATROL_WAYPOINTS.filter(
+                  (w) => Math.hypot(w.x - s.px, w.z - s.pz) > 5.0
+                );
+                const pick =
+                  farNodes[Math.floor(Math.random() * farNodes.length)] ??
+                  PATROL_WAYPOINTS[0];
+                spawnDebrisShards(
+                  horrorRefsRef.current.group,
+                  pick.x,
+                  getTapchanSurfaceY(pick.x, pick.z),
+                  pick.z
+                );
+                playGlassCrash();
+                hs.microShakeTimer = 0.32;
+              }
+            }
+
+            const canSee =
+              !hs.isHidden &&
+              distToPlayer < 10.5 &&
+              hasClearLineOfSight(hs.mx, hs.mz, s.px, s.pz);
+
+            if (canSee) {
+              hs.lastSeenUnhiddenAt = hs.elapsedSec;
+            }
+
+            const moveMonsterAlongWaypoints = (goalNodeId: string, speed: number) => {
+              if (hs.patrolQueue.length === 0) {
+                const startId = findNearestWaypointId(hs.mx, hs.mz);
+                hs.patrolQueue = findWaypointPath(startId, goalNodeId);
+              }
+              const target = hs.patrolQueue[0];
+              if (!target) return false;
+              const dx = target.x - hs.mx;
+              const dz = target.z - hs.mz;
+              const dist = Math.hypot(dx, dz);
+              if (dist < 0.28) {
+                hs.patrolQueue.shift();
+              } else {
+                const vx = (dx / dist) * speed * dt;
+                const vz = (dz / dist) * speed * dt;
+                hs.mx += vx;
+                hs.mz += vz;
+                const desiredYaw = Math.atan2(-dx, -dz);
+                let diff = desiredYaw - hs.myaw;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                hs.myaw += diff * Math.min(1, dt * 8);
+              }
+              return hs.patrolQueue.length === 0;
+            };
+
+            let animMode: MonsterAnimMode = "patrol";
+
+            if (hs.foodDistractionTimer > 0) {
+              const distStove = Math.hypot(hs.mx - 7.55, hs.mz - 0.78);
+              if (distStove < 0.45) {
+                animMode = "eat";
+                const dx = 6.82 - hs.mx;
+                const dz = 0.44 - hs.mz;
+                hs.myaw = Math.atan2(-dx, -dz);
+              } else {
+                animMode = "chase";
+                if (
+                  hs.patrolQueue.length === 0 ||
+                  hs.patrolQueue[hs.patrolQueue.length - 1].id !== "oshxona_stove"
+                ) {
+                  hs.patrolQueue = findWaypointPath(
+                    findNearestWaypointId(hs.mx, hs.mz),
+                    "oshxona_stove"
+                  );
+                }
+                moveMonsterAlongWaypoints("oshxona_stove", 3.2);
+              }
+            } else if (hs.subState === "tilt_stop") {
+              animMode = "tilt_stop";
+              const dx = s.px - hs.mx;
+              const dz = s.pz - hs.mz;
+              const desiredYaw = Math.atan2(-dx, -dz);
+              let diff = desiredYaw - hs.myaw;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              hs.myaw += diff * Math.min(1, dt * 10);
+
+              hs.tiltTimer -= dt;
+              if (hs.tiltTimer <= 0) {
+                hs.subState = "chase";
+                hs.chaseTimeout = 6.5;
+                hs.patrolQueue = [];
+              }
+            } else if (hs.subState === "chase") {
+              animMode = "chase";
+              if (hs.isHidden && !hs.watchedHide) {
+                hs.subState = "patrol";
+                hs.patrolQueue = [];
+              } else if (hs.isHidden && hs.watchedHide && distToPlayer < 2.2) {
+                triggerJumpscare();
+              } else if (!hs.isHidden && distToPlayer < 1.05) {
+                triggerJumpscare();
+              } else if (canSee) {
+                hs.chaseTimeout = 6.5;
+                hs.patrolQueue = [];
+                const dx = s.px - hs.mx;
+                const dz = s.pz - hs.mz;
+                const d = Math.max(0.001, Math.hypot(dx, dz));
+                const nextPos = resolvePlayerCollision(
+                  hs.mx + (dx / d) * 2.65 * dt,
+                  hs.mz + (dz / d) * 2.65 * dt,
+                  0.24,
+                  closedBoxes
+                );
+                hs.mx = nextPos.x;
+                hs.mz = nextPos.z;
+                hs.myaw = Math.atan2(-dx, -dz);
+              } else {
+                hs.chaseTimeout -= dt;
+                const playerNode = findNearestWaypointId(s.px, s.pz);
+                if (
+                  hs.patrolQueue.length === 0 ||
+                  hs.patrolQueue[hs.patrolQueue.length - 1].id !== playerNode
+                ) {
+                  hs.patrolQueue = findWaypointPath(
+                    findNearestWaypointId(hs.mx, hs.mz),
+                    playerNode
+                  );
+                }
+                moveMonsterAlongWaypoints(playerNode, 2.45);
+                if (hs.chaseTimeout <= 0) {
+                  hs.subState = "patrol";
+                  hs.patrolQueue = [];
+                }
+              }
+            } else {
+              animMode = "patrol";
+              if (hs.isHidden && hs.watchedHide && distToPlayer < 2.2) {
+                triggerJumpscare();
+              } else if (canSee) {
+                hs.subState = "tilt_stop";
+                hs.tiltTimer = 1.0;
+                playCreepyLaugh();
+              } else {
+                if (hs.patrolQueue.length === 0) {
+                  const randNode =
+                    PATROL_WAYPOINTS[
+                      Math.floor(Math.random() * PATROL_WAYPOINTS.length)
+                    ];
+                  hs.patrolQueue = findWaypointPath(
+                    findNearestWaypointId(hs.mx, hs.mz),
+                    randNode.id
+                  );
+                }
+                moveMonsterAlongWaypoints(
+                  hs.patrolQueue[hs.patrolQueue.length - 1]?.id ?? "daliz_south",
+                  1.75
+                );
+              }
+            }
+
+            if (hs.subState !== "jumpscare") {
+              const targetMY = getTapchanSurfaceY(hs.mx, hs.mz);
+              hs.my += (targetMY - hs.my) * Math.min(1, dt * 12);
+              monsterRef.current.group.position.set(hs.mx, hs.my, hs.mz);
+              monsterRef.current.group.rotation.y = hs.myaw;
+              monsterRef.current.animate(dt, animMode, tSec);
+            }
+          }
+
+          // Flashlight panic flicker + realistic beam lag
+          if (flashlightRef.current) {
+            if (!hs.flashlightOn) {
+              flashlightRef.current.intensity = 0;
+            } else {
+              const panicNear =
+                MONSTER_ENABLED &&
+                hs.monsterSpawned &&
+                (distToPlayer < 6.0 || hs.subState === "tilt_stop");
+              const flickerOut =
+                panicNear && Math.sin(tSec * 37) * Math.cos(tSec * 19) > 0.45;
+              flashlightRef.current.intensity = flickerOut ? 0.35 : 9.5;
+            }
+          }
+
+          // Movement & camera (skip camera overwrite if jumpscare just started this frame)
+          if (hs.subState !== "jumpscare") {
+            if (camera.fov !== 66) {
+              camera.fov = 66;
+              camera.updateProjectionMatrix();
+            }
+
+            if (hs.microShakeTimer > 0) {
+              hs.microShakeTimer = Math.max(0, hs.microShakeTimer - dt);
+            }
+            const proxAmp =
+              MONSTER_ENABLED && hs.monsterSpawned && distToPlayer < 6.0
+                ? ((6.0 - distToPlayer) / 6.0) * 0.016
+                : 0;
+            const shakeAmp =
+              (hs.microShakeTimer > 0 ? 0.035 : 0) + proxAmp;
+            const shakeX = shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
+            const shakeY = shakeAmp > 0 ? (Math.random() - 0.5) * shakeAmp : 0;
+
+            if (hs.isHidden && hs.activeHideSpot) {
+              const targetPos = hs.activeHideSpot.peekCamPos;
+              camera.position.lerp(
+                new THREE.Vector3(targetPos[0], targetPos[1], targetPos[2]),
+                Math.min(1, dt * 12)
+              );
+              camera.rotation.order = "YXZ";
+              camera.rotation.set(s.pitch, s.yaw, 0);
+
+              if (hs.lastPromptKey !== "unhide") {
+                hs.lastPromptKey = "unhide";
+                setHorrorPrompt({ kind: "unhide", label: "[F] Chiqish" });
+              }
+            } else {
+              const fx = -Math.sin(s.yaw);
+              const fz = -Math.cos(s.yaw);
+              const rx = Math.cos(s.yaw);
+              const rz = -Math.sin(s.yaw);
+
+              let fwd = s.joyY;
+              let right = s.joyX;
+              if (s.keys.has("KeyW") || s.keys.has("ArrowUp")) fwd += 1;
+              if (s.keys.has("KeyS") || s.keys.has("ArrowDown")) fwd -= 1;
+              if (s.keys.has("KeyD") || s.keys.has("ArrowRight")) right += 1;
+              if (s.keys.has("KeyA") || s.keys.has("ArrowLeft")) right -= 1;
+
+              const mag = Math.hypot(fwd, right);
+              if (mag > 1) {
+                fwd /= mag;
+                right /= mag;
+              }
+
+              const isSprint =
+                !hs.isCrouched &&
+                (s.keys.has("ShiftLeft") ||
+                  s.keys.has("ShiftRight") ||
+                  Math.hypot(s.joyX, s.joyY) > 0.84);
+              const moveSpeed = hs.isCrouched ? 1.55 : isSprint ? 3.45 : 2.35;
+              const prevX = s.px;
+              const prevZ = s.pz;
+
+              if (mag > 0.02 && !hs.ventBusy) {
+                const nextX = s.px + (fx * fwd + rx * right) * moveSpeed * dt;
+                const nextZ = s.pz + (fz * fwd + rz * right) * moveSpeed * dt;
+                const resolved = resolvePlayerCollision(nextX, nextZ, PLAYER_RADIUS, closedBoxes);
+                s.px = resolved.x;
+                s.pz = resolved.z;
+              }
+
+              const movedDist = Math.hypot(s.px - prevX, s.pz - prevZ);
+              const isMoving = movedDist > 0.0008;
+
+              const targetGroundY = getTapchanSurfaceY(s.px, s.pz);
+              s.py += (targetGroundY - s.py) * Math.min(1, dt * 13);
+
+              const targetEye = hs.isCrouched ? 0.95 : 1.62;
+              hs.crouchEyeY += (targetEye - hs.crouchEyeY) * Math.min(1, dt * 11);
+
+              const room = detectRoomInfo(s.px, s.pz);
+              if (room.id !== s.lastRoomId) {
+                s.lastRoomId = room.id;
+                setCurrentRoomName(room.label);
+              }
+              if (isMoving) {
+                s.stepAccum += movedDist;
+                if (s.stepAccum >= (hs.isCrouched ? 0.56 : 0.50)) {
+                  s.stepAccum = 0;
+                  playFootstep(room.surface, hs.isCrouched ? 0.42 : 0.95);
+                }
+              } else {
+                s.stepAccum = 0.25;
+              }
+
+              const bobAmp = hs.isCrouched ? 0.01 : 0.022;
+              const bob = isMoving ? Math.sin(tSec * (isSprint ? 13 : 9)) * bobAmp : 0;
+              camera.position.set(
+                s.px + shakeX,
+                s.py + hs.crouchEyeY + bob + shakeY,
+                s.pz
+              );
+              camera.rotation.order = "YXZ";
+              camera.rotation.set(s.pitch, s.yaw, 0);
+
+              // Detect nearest interactable for context prompt
+              let nextPrompt: HorrorPrompt | null = null;
+              let nextPromptKey = "";
+
+              for (const k of hs.activeKeys) {
+                if (!hs.collectedIds.has(k.id) && Math.hypot(s.px - k.pos[0], s.pz - k.pos[2]) < 1.55) {
+                  nextPrompt = { kind: "key", label: "[F] Kalitni olish", spot: k };
+                  nextPromptKey = `key:${k.id}`;
+                  break;
+                }
+              }
+
+              if (!nextPrompt && Math.hypot(s.px - GATE_INTERACT_POS.x, s.pz - GATE_INTERACT_POS.z) < 1.8) {
+                if (hs.collectedIds.size >= 3) {
+                  nextPrompt = { kind: "gate_escape", label: "[F] Darvozani ochib qochish!" };
+                  nextPromptKey = "gate_escape";
+                } else {
+                  nextPrompt = {
+                    kind: "gate_locked",
+                    label: `Darvoza qulflangan (${hs.collectedIds.size}/3 kalit)`,
+                  };
+                  nextPromptKey = `gate_locked:${hs.collectedIds.size}`;
+                }
+              }
+
+              if (!nextPrompt) {
+                for (const ep of VENT_ENDPOINTS) {
+                  if (Math.hypot(s.px - ep.hatchPos[0], s.pz - ep.hatchPos[2]) < 1.35) {
+                    nextPrompt = {
+                      kind: "vent",
+                      label: `[F] Ventilyatsiya (${ep.targetRoomName}ga)`,
+                      endpoint: ep,
+                    };
+                    nextPromptKey = `vent:${ep.id}`;
+                    break;
+                  }
+                }
+              }
+
+              if (!nextPrompt) {
+                for (const spot of HIDING_SPOTS) {
+                  const radius = spot.triggerRadius ?? 1.55;
+                  if (Math.hypot(s.px - spot.triggerPos[0], s.pz - spot.triggerPos[2]) < radius) {
+                    nextPrompt = {
+                      kind: "hide",
+                      label: `[F] Yashirinish (${spot.label})`,
+                      spot,
+                    };
+                    nextPromptKey = `hide:${spot.id}`;
+                    break;
+                  }
+                }
+              }
+
+              if (!nextPrompt && Math.hypot(s.px - STOVE_INTERACT_POS.x, s.pz - STOVE_INTERACT_POS.z) < 1.75) {
+                if (hs.cookingActive) {
+                  nextPrompt = { kind: "cook", label: "Ovqat tayyorlanmoqda..." };
+                  nextPromptKey = "cooking";
+                } else if (hs.foodCooldown > 0) {
+                  const cd = Math.ceil(hs.foodCooldown);
+                  nextPrompt = { kind: "cook_cooldown", label: `Plita sovimoqda (${cd}s)` };
+                  nextPromptKey = `cook_cd:${cd}`;
+                } else {
+                  nextPrompt = { kind: "cook", label: "[F] Ovqat tayyorlash (chalg‘itish)" };
+                  nextPromptKey = "cook_ready";
+                }
+              }
+
+              if (nextPromptKey !== hs.lastPromptKey) {
+                hs.lastPromptKey = nextPromptKey;
+                setHorrorPrompt(nextPrompt);
+              }
+            }
+
+            // Update lagged flashlight world target with subtle wrist wobble
+            if (flashTargetRef.current) {
+              hs.flashYaw += (s.yaw - hs.flashYaw) * Math.min(1, dt * 13);
+              hs.flashPitch += (s.pitch - hs.flashPitch) * Math.min(1, dt * 13);
+              const wobbleY = Math.sin(tSec * 2.1) * 0.012;
+              const fxL = -Math.sin(hs.flashYaw) * Math.cos(hs.flashPitch + wobbleY);
+              const fyL = Math.sin(hs.flashPitch + wobbleY);
+              const fzL = -Math.cos(hs.flashYaw) * Math.cos(hs.flashPitch + wobbleY);
+              flashTargetRef.current.position.set(
+                camera.position.x + fxL * 5.0,
+                camera.position.y + fyL * 5.0,
+                camera.position.z + fzL * 5.0
+              );
+              flashTargetRef.current.updateMatrixWorld();
+            }
+          }
+        }
       } else {
         // Orbit mode ("orbit" OR tourCam === "plan")
         if (camera.fov !== 45) {
@@ -1202,6 +2416,8 @@ export default function HouseFloorPlanPage() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      stopAmbientDrone();
+      stopHeartbeat();
       window.removeEventListener("resize", handleResize);
       document.removeEventListener("pointerlockchange", onPointerLockChange);
       canvas.removeEventListener("mousedown", onMouseDown);
@@ -1209,12 +2425,16 @@ export default function HouseFloorPlanPage() {
       window.removeEventListener("mousemove", onMouseMove);
       controls.removeEventListener("start", onControlStart);
       controls.dispose();
+      if (horrorRefsRef.current) {
+        disposeGroup(horrorRefsRef.current.group);
+      }
       disposeGroup(wallsGroup);
       disposeGroup(floorsGroup);
       disposeGroup(labelsGroup);
       disposeGroup(interiorGroup);
       disposeGroup(ceilingGroup);
       disposeGroup(charController.group);
+      disposeGroup(monsterController.group);
       mosaicTex.dispose();
       linoleumTex.dispose();
       hammomFloorTex.dispose();
@@ -1228,24 +2448,96 @@ export default function HouseFloorPlanPage() {
         container.removeChild(renderer.domElement);
       }
     };
+  }, [showToast]);
+
+  // Touch device & portrait detection + resize sync on fullscreen transition
+  useEffect(() => {
+    const checkViewport = () => {
+      const touch =
+        window.matchMedia("(pointer: coarse)").matches ||
+        "ontouchstart" in window ||
+        navigator.maxTouchPoints > 0;
+      isTouchRef.current = touch;
+      setIsTouchDevice(touch);
+      setIsPortrait(window.innerHeight > window.innerWidth && window.innerWidth < 920);
+    };
+    checkViewport();
+    window.addEventListener("resize", checkViewport);
+    window.addEventListener("orientationchange", checkViewport);
+    return () => {
+      window.removeEventListener("resize", checkViewport);
+      window.removeEventListener("orientationchange", checkViewport);
+    };
   }, []);
 
-  // Keyboard bindings for Ekskursiya movement, [E] door, and [V] camera
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [appMode, tourCam]);
+
+  // Sync global mute toggle with dedicated Horror Audio Engine
+  useEffect(() => {
+    setHorrorAudioEnabled(soundEnabled);
+    if (soundEnabled && appMode === "horror") {
+      void unlockHorrorAudio().then((ok) => {
+        setAudioUnlocked(ok);
+        if (ok) playAmbientDrone();
+      });
+    }
+  }, [soundEnabled, appMode]);
+
+  // Unlock horror audio on any pointerdown or keydown inside Horror mode
+  useEffect(() => {
+    if (appMode !== "horror") return;
+    const ensureAudio = () => {
+      if (!isHorrorAudioUnlocked()) {
+        void unlockHorrorAudio().then((ok) => {
+          setAudioUnlocked(ok);
+          if (ok && soundEnabled) playAmbientDrone();
+        });
+      }
+    };
+    window.addEventListener("pointerdown", ensureAudio);
+    window.addEventListener("keydown", ensureAudio);
+    return () => {
+      window.removeEventListener("pointerdown", ensureAudio);
+      window.removeEventListener("keydown", ensureAudio);
+    };
+  }, [appMode, soundEnabled]);
+
+  // Keyboard bindings for Ekskursiya & Horror movement and actions
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       simRef.current.keys.add(e.code);
+      const am = modeStateRef.current.appMode;
 
-      if (modeStateRef.current.appMode === "tour") {
-        if (
-          ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)
-        ) {
+      if (am === "tour" || am === "horror") {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
           e.preventDefault();
         }
+      }
+
+      if (am === "tour") {
         if (e.code === "KeyE" && !e.repeat) {
           toggleNearestDoor();
         }
         if (e.code === "KeyV" && !e.repeat) {
           cycleTourCamera();
+        }
+      } else if (am === "horror") {
+        if (e.code === "KeyE" && !e.repeat) {
+          toggleFlashlight();
+        }
+        if (e.code === "KeyC" && !e.repeat) {
+          toggleCrouch();
+        }
+        if (e.code === "KeyF" && !e.repeat) {
+          handleHorrorAction();
+        }
+        if (e.code === "KeyY" && !e.repeat) {
+          triggerHint();
         }
       }
     };
@@ -1267,14 +2559,15 @@ export default function HouseFloorPlanPage() {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [cycleTourCamera, toggleNearestDoor]);
+  }, [cycleTourCamera, handleHorrorAction, toggleCrouch, toggleFlashlight, toggleNearestDoor, triggerHint]);
 
   // Sync mode, camera, walls, ceiling, character visibility, and labels
   useEffect(() => {
     modeStateRef.current = { appMode, tourCam };
 
     const isWalkthrough =
-      appMode === "tour" && (tourCam === "first" || tourCam === "third");
+      appMode === "horror" ||
+      (appMode === "tour" && (tourCam === "first" || tourCam === "third"));
     const effectiveWallH = isWalkthrough ? FULL_WALL_HEIGHT : wallHeight;
 
     if (wallsGroupRef.current) {
@@ -1305,6 +2598,19 @@ export default function HouseFloorPlanPage() {
       }
     }
 
+    // Remove horror props & hide monster when leaving horror mode
+    if (appMode !== "horror") {
+      if (horrorRefsRef.current && sceneRef.current) {
+        disposeGroup(horrorRefsRef.current.group);
+        sceneRef.current.remove(horrorRefsRef.current.group);
+        horrorRefsRef.current = null;
+      }
+      if (flashlightRef.current) flashlightRef.current.intensity = 0;
+      if (monsterRef.current) monsterRef.current.group.visible = false;
+      stopHeartbeat();
+      stopAmbientDrone();
+    }
+
     // Scale doors smoothly when user lowers cutaway walls in Reja mode
     doorsRef.current.forEach((d) => {
       if (isWalkthrough) {
@@ -1318,12 +2624,29 @@ export default function HouseFloorPlanPage() {
     });
   }, [appMode, tourCam, wallHeight, showLabels]);
 
-  // Day ("Kunduz") / Night ("Tun") atmosphere update
+  // Day ("Kunduz") / Night ("Tun") / TRUE DARK Horror atmosphere update
   useEffect(() => {
     const scene = sceneRef.current;
     const hemi = hemiRef.current;
     const dir = dirRef.current;
+    const renderer = rendererRef.current;
     if (!scene || !hemi || !dir) return;
+
+    if (appMode === "horror") {
+      if (renderer) renderer.toneMappingExposure = 0.72;
+      scene.background = new THREE.Color(0x020306);
+      scene.fog = new THREE.FogExp2(0x020306, 0.17);
+      hemi.color.set("#1c2640");
+      hemi.groundColor.set("#05070c");
+      hemi.intensity = 0.11;
+      dir.intensity = 0.025;
+      return;
+    }
+
+    if (renderer) renderer.toneMappingExposure = 1.0;
+    scene.fog = null;
+    hemi.color.set("#FFFFFF");
+    hemi.groundColor.set("#E2DCD0");
 
     if (isNight) {
       scene.background = new THREE.Color("#0F172A");
@@ -1342,7 +2665,7 @@ export default function HouseFloorPlanPage() {
         if (rl.bulbMat) rl.bulbMat.emissiveIntensity = 0.65;
       });
     }
-  }, [isNight]);
+  }, [appMode, isNight]);
 
   const switchCameraView = (next: "3d" | "2d") => {
     setViewMode(next);
@@ -1364,7 +2687,7 @@ export default function HouseFloorPlanPage() {
     };
   };
 
-  // Virtual thumb joystick handlers (touch/pointer friendly)
+  // Virtual thumb joystick handlers (touch/pointer friendly with deadzone)
   const updateJoystick = (clientX: number, clientY: number) => {
     const maxR = 38;
     const dx = clientX - joyOriginRef.current.x;
@@ -1372,11 +2695,17 @@ export default function HouseFloorPlanPage() {
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, maxR);
     const angle = Math.atan2(dy, dx);
-    const nx = dist > 1 ? (Math.cos(angle) * clamped) / maxR : 0;
-    const ny = dist > 1 ? (Math.sin(angle) * clamped) / maxR : 0;
+    const rawRatio = clamped / maxR;
+    const deadzone = 0.16;
+    const adjRatio = rawRatio <= deadzone ? 0 : (rawRatio - deadzone) / (1 - deadzone);
+    const nx = dist > 1 ? Math.cos(angle) * adjRatio : 0;
+    const ny = dist > 1 ? Math.sin(angle) * adjRatio : 0;
     simRef.current.joyX = nx;
     simRef.current.joyY = -ny; // up on screen = forward (+1)
-    setJoystickThumb({ x: nx * maxR, y: ny * maxR });
+    setJoystickThumb({
+      x: dist > 1 ? Math.cos(angle) * clamped : 0,
+      y: dist > 1 ? Math.sin(angle) * clamped : 0,
+    });
   };
 
   const handleJoyPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1405,9 +2734,11 @@ export default function HouseFloorPlanPage() {
     setJoystickThumb({ x: 0, y: 0 });
   };
 
-  // Right-side touch-look handlers (for mobile/touch without interfering with joystick)
+  // Right-side touch-look handlers (multi-touch safe alongside joystick)
   const handleLookTouchStart = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse") return;
+    if (joyPointerIdRef.current === e.pointerId) return;
+    if (simRef.current.lookTouchId !== null) return;
     simRef.current.lookTouchId = e.pointerId;
     simRef.current.lastTouchX = e.clientX;
     simRef.current.lastTouchY = e.clientY;
@@ -1426,6 +2757,18 @@ export default function HouseFloorPlanPage() {
       -1.22,
       Math.min(1.22, simRef.current.pitch - dy * 0.0046)
     );
+    if (
+      modeStateRef.current.appMode === "horror" &&
+      horrorSimRef.current.isHidden &&
+      horrorSimRef.current.activeHideSpot
+    ) {
+      const baseY = horrorSimRef.current.activeHideSpot.peekBaseYaw;
+      simRef.current.yaw = Math.max(
+        baseY - 0.55,
+        Math.min(baseY + 0.55, simRef.current.yaw)
+      );
+      simRef.current.pitch = Math.max(-0.28, Math.min(0.28, simRef.current.pitch));
+    }
   };
 
   const handleLookTouchEnd = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1435,10 +2778,25 @@ export default function HouseFloorPlanPage() {
   };
 
   const isWalkthroughCam =
-    appMode === "tour" && (tourCam === "first" || tourCam === "third");
+    appMode === "horror" ||
+    (appMode === "tour" && (tourCam === "first" || tourCam === "third"));
+
+  const isHorrorActionReady =
+    Boolean(horrorPrompt) &&
+    horrorPrompt?.kind !== "gate_locked" &&
+    horrorPrompt?.kind !== "cook_cooldown";
 
   return (
-    <div className="relative flex flex-1 flex-col bg-[#F4F1EA]">
+    <div
+      className={
+        isWalkthroughCam
+          ? `fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none select-none ${
+              appMode === "horror" ? "bg-[#020306]" : "bg-[#F4F1EA]"
+            }`
+          : "relative flex flex-1 flex-col overflow-hidden overscroll-none select-none bg-[#F4F1EA]"
+      }
+      style={{ WebkitUserSelect: "none" }}
+    >
       {/* Orbit Mode Top Bar */}
       {appMode === "orbit" && (
         <div className="border-b border-[#ECE7DF] bg-white/95 px-4 py-2.5 backdrop-blur-md">
@@ -1588,24 +2946,62 @@ export default function HouseFloorPlanPage() {
       )}
 
       {/* Full-Height 3D Canvas Stage */}
-      <div className="relative flex-1 min-h-[540px] w-full overflow-hidden select-none">
-        <div ref={mountRef} className="absolute inset-0 h-full w-full" />
+      <div
+        className={`relative flex-1 w-full overflow-hidden select-none touch-none ${
+          isWalkthroughCam ? "min-h-0" : "min-h-[520px]"
+        }`}
+        style={{ touchAction: "none", WebkitUserSelect: "none" }}
+      >
+        <div
+          ref={mountRef}
+          className="absolute inset-0 h-full w-full touch-none select-none"
+          style={{ touchAction: "none", WebkitUserSelect: "none" }}
+        />
 
-        {/* Mobile Touch-Look Surface during Walkthrough */}
-        {isWalkthroughCam && (
+        {/* Mobile Multi-Touch Look Surface during Walkthrough (portrait & landscape) */}
+        {isWalkthroughCam && isTouchDevice && (
           <div
             onPointerDown={handleLookTouchStart}
             onPointerMove={handleLookTouchMove}
             onPointerUp={handleLookTouchEnd}
             onPointerCancel={handleLookTouchEnd}
-            className="sm:hidden absolute inset-0 z-10 touch-none"
+            className="absolute inset-0 z-10 touch-none select-none"
+            style={{ touchAction: "none", WebkitUserSelect: "none" }}
           />
         )}
 
+        {/* Portrait Mobile Landscape Tip */}
+        {isWalkthroughCam &&
+          isTouchDevice &&
+          isPortrait &&
+          !landscapeTipDismissed &&
+          !horrorVictory &&
+          !horrorGameOver && (
+            <div
+              className="absolute left-1/2 z-20 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-md"
+              style={{ top: "max(3.6rem, calc(env(safe-area-inset-top) + 3.1rem))" }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Smartphone className="h-3.5 w-3.5 shrink-0 rotate-90 text-[#FF7A18]" />
+                <span className="truncate">
+                  Yana qulayroq o‘ynash uchun telefonni yonbosh (landscape) qilib ko‘ring.
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="Yopish"
+                onClick={() => setLandscapeTipDismissed(true)}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
         {/* === 1. START MODE SELECTOR OVERLAY === */}
         {appMode === "selector" && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#18181B]/30 p-4 backdrop-blur-[3px]">
-            <div className="w-full max-w-lg rounded-3xl border border-[#ECE7DF] bg-[#FAF8F5]/95 p-6 shadow-2xl backdrop-blur-md sm:p-7">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#18181B]/30 p-3 backdrop-blur-[3px] sm:p-4">
+            <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#ECE7DF] bg-[#FAF8F5]/95 p-4 shadow-2xl backdrop-blur-md sm:p-7">
               <div className="text-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF3E8] px-3 py-1 text-xs font-extrabold text-[#EA6A0B]">
                   <Compass className="h-3.5 w-3.5" />
@@ -1644,29 +3040,31 @@ export default function HouseFloorPlanPage() {
                   </span>
                 </button>
 
-                {/* Horror Rejim (Tez kunda) */}
+                {/* Horror Rejim (Unlocked Phase 1!) */}
                 <button
                   type="button"
-                  disabled
-                  className="flex min-h-[68px] w-full items-center justify-between gap-4 rounded-2xl border border-zinc-700 bg-[#18181B] p-4 text-left text-zinc-200 opacity-85 cursor-not-allowed"
+                  onClick={startHorror}
+                  className="group flex min-h-[68px] w-full items-center justify-between gap-4 rounded-2xl border border-red-500/35 bg-[#18181B] p-4 text-left text-zinc-100 shadow-lg transition-all hover:-translate-y-0.5 hover:border-red-500/70 hover:bg-[#1F1F24] cursor-pointer"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-red-400">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
                       <Skull className="h-6 w-6" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 font-[family-name:var(--font-fredoka)] text-lg font-bold text-white">
+                      <div className="flex flex-wrap items-center gap-2 font-[family-name:var(--font-fredoka)] text-lg font-bold text-white">
                         <span>Horror Rejim</span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-extrabold text-red-300">
-                          <Lock className="h-2.5 w-2.5" />
-                          Tez kunda
+                          Yangi
                         </span>
                       </div>
                       <div className="text-xs text-zinc-400">
-                        Tungi sirli topshiriqlar va qorong‘i koridorlar
+                        3 ta kalitni toping, yashirining, ventilyatsiya orqali qoching!
                       </div>
                     </div>
                   </div>
+                  <span className="shrink-0 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-extrabold text-white transition-transform group-hover:scale-105">
+                    Boshlash
+                  </span>
                 </button>
 
                 {/* 3D Reja (Orbit) */}
@@ -1690,11 +3088,497 @@ export default function HouseFloorPlanPage() {
           </div>
         )}
 
+        {/* === 3. HORROR REJIM HUD & OVERLAYS === */}
+        {appMode === "horror" && (
+          <>
+            {/* Dark Cinematic Vignette + Film Grain + Proximity Red Danger Pulse */}
+            <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+              <div className="horror-film-grain absolute -inset-4 opacity-20 mix-blend-overlay" />
+              <div
+                className="absolute inset-0 transition-opacity duration-200"
+                style={{
+                  background:
+                    monsterDangerPulse > 0.05
+                      ? `radial-gradient(circle_at_center, transparent 34%, rgba(${Math.round(
+                          140 * monsterDangerPulse
+                        )}, 8, 12, ${0.72 + monsterDangerPulse * 0.24}) 96%)`
+                      : "radial-gradient(circle_at_center, transparent 38%, rgba(2,3,6,0.72) 96%)",
+                }}
+              />
+            </div>
+
+            {/* 0.08s Brutal Jumpscare Strobe Flash */}
+            {strobeFlash && (
+              <div className="pointer-events-none fixed inset-0 z-50 bg-red-100/90" />
+            )}
+
+            {/* Hiding Vignette / Slat Peek Overlay */}
+            {isHiddenState && (
+              <div className="pointer-events-none fixed inset-0 z-10">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_36%,rgba(0,0,0,0.88)_92%)]" />
+                {hidingStyle === "slat" && (
+                  <div
+                    className="absolute inset-0 opacity-75"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(90deg, rgba(10,10,12,0.94) 0px, rgba(10,10,12,0.94) 48px, transparent 48px, transparent 96px)",
+                    }}
+                  />
+                )}
+              </div>
+            )}
+
+            {/* Vent Crawl 0.45s Fade Overlay */}
+            <div
+              className={`pointer-events-none fixed inset-0 z-30 bg-black transition-opacity duration-200 ${
+                ventFading ? "opacity-100" : "opacity-0"
+              }`}
+            />
+
+            {/* Pre-wired Monster Alert & Jumpscare Vignette */}
+            <MonsterHuntBanner text={monsterAlertText} />
+            <RedJumpscareOverlay visible={jumpscareActive} />
+
+            {/* Top-Left Exit, Room, Keys Counter */}
+            <div
+              className="pointer-events-none absolute z-20 flex flex-wrap items-center gap-1.5 sm:gap-2"
+              style={{
+                top: "max(0.65rem, env(safe-area-inset-top))",
+                left: "max(0.65rem, env(safe-area-inset-left))",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  stopAmbientDrone();
+                  if (document.pointerLockElement) {
+                    document.exitPointerLock?.();
+                  }
+                  playClick();
+                  setAppMode("selector");
+                }}
+                className="pointer-events-auto inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-xs font-bold text-zinc-100 shadow-md backdrop-blur-md hover:border-red-500/60 cursor-pointer sm:min-h-[40px] sm:gap-1.5 sm:px-3"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="hidden xs:inline sm:inline">Chiqish</span>
+              </button>
+
+              <div className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-xs font-bold text-zinc-100 shadow-md backdrop-blur-md sm:min-h-[40px] sm:px-3">
+                <span className="h-2 w-2 rounded-full bg-sky-400" />
+                <span className="max-w-[92px] truncate sm:max-w-none">{currentRoomName}</span>
+              </div>
+
+              <div className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-amber-500/40 bg-zinc-900/90 px-2.5 py-1 text-xs font-extrabold text-amber-300 shadow-md backdrop-blur-md tabular-nums sm:min-h-[40px] sm:px-3">
+                <KeyRound className="h-3.5 w-3.5 text-amber-400" />
+                <span>{collectedKeyIds.length}/3</span>
+              </div>
+            </div>
+
+            {/* Top-Right Live Status Badge, Timer, Sound & Food Distraction */}
+            <div
+              className="pointer-events-none absolute z-20 flex flex-col items-end gap-1.5"
+              style={{
+                top: "max(0.65rem, env(safe-area-inset-top))",
+                right: "max(0.65rem, env(safe-area-inset-right))",
+              }}
+            >
+              <div className="flex items-center gap-1.5">
+                <div className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-2.5 py-1 text-[11px] font-bold text-zinc-200 shadow-md backdrop-blur-md sm:min-h-[40px] sm:gap-2 sm:px-3">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      horrorStatusLabel === "TA’QIB!"
+                        ? "animate-ping bg-red-500"
+                        : horrorStatusLabel.startsWith("Xavfsiz")
+                        ? "bg-emerald-400"
+                        : "bg-amber-400"
+                    }`}
+                  />
+                  <span className="hidden sm:inline">{horrorStatusLabel}</span>
+                  <span className="text-amber-300 tabular-nums sm:border-l sm:border-zinc-700 sm:pl-2">
+                    {formatTimeMMSS(horrorElapsedSec)}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label="Ovozni yoqish yoki o‘chirish"
+                  className="pointer-events-auto inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900/90 text-zinc-100 shadow-md backdrop-blur-md hover:border-amber-400/50 cursor-pointer sm:min-h-[40px] sm:min-w-[40px]"
+                  title={!soundEnabled ? "Ovoz o‘chiq" : audioUnlocked ? "Ovoz yoqilgan" : "Audio kutilmoqda"}
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-4 w-4 text-amber-300" />
+                  ) : (
+                    <VolumeX className="h-4 w-4 text-zinc-400" />
+                  )}
+                </button>
+              </div>
+
+              {foodDistractionSec > 0 && (
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-950/90 px-2.5 py-1 text-[11px] font-bold text-orange-200 shadow-md backdrop-blur-md tabular-nums">
+                  <Utensils className="h-3.5 w-3.5 text-orange-400" />
+                  <span>Chalg‘itish: {foodDistractionSec}s</span>
+                </div>
+              )}
+            </div>
+
+            {/* Toast Notification */}
+            {horrorToast && (
+              <div className="pointer-events-none absolute top-16 left-1/2 z-20 -translate-x-1/2 rounded-xl border border-amber-500/40 bg-zinc-900/95 px-4 py-2 text-xs font-bold text-amber-200 shadow-lg backdrop-blur-md whitespace-nowrap">
+                {horrorToast}
+              </div>
+            )}
+
+            {/* Subtle Center Crosshair */}
+            {!horrorVictory && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                <div
+                  className={`h-2 w-2 rounded-full border transition-transform ${
+                    horrorPrompt
+                      ? "scale-150 border-amber-200 bg-[#FF7A18]"
+                      : "border-white/40 bg-white/75"
+                  }`}
+                />
+              </div>
+            )}
+
+            {/* Cooking 3-second Progress Bar */}
+            {cookingProgress !== null && (
+              <div className="pointer-events-none absolute bottom-36 left-1/2 z-20 w-[84vw] max-w-[240px] -translate-x-1/2 rounded-xl border border-orange-500/40 bg-zinc-900/95 p-2.5 shadow-xl backdrop-blur-md sm:bottom-32">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-orange-200">
+                  <span>Ovqat pishmoqda...</span>
+                  <span>{Math.round(cookingProgress * 100)}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full bg-[#FF7A18] transition-all duration-75"
+                    style={{ width: `${Math.round(cookingProgress * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Desktop Context-Sensitive [F] Action Prompt (or Locked/Cooldown info pill on mobile) */}
+            {horrorPrompt && !horrorVictory && cookingProgress === null && (
+              <div
+                className={`absolute left-1/2 z-20 -translate-x-1/2 ${
+                  isTouchDevice
+                    ? horrorPrompt.kind === "gate_locked" ||
+                      horrorPrompt.kind === "cook_cooldown"
+                      ? "bottom-36 pointer-events-none"
+                      : "hidden"
+                    : "bottom-20"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={handleHorrorAction}
+                  disabled={!isHorrorActionReady}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-2xl border px-4 py-2 text-xs font-extrabold shadow-xl backdrop-blur-md transition-transform active:scale-95 ${
+                    !isHorrorActionReady
+                      ? "border-zinc-700 bg-zinc-900/90 text-zinc-300 cursor-default"
+                      : "border-amber-400/60 bg-zinc-900/95 text-white hover:bg-zinc-800 cursor-pointer"
+                  }`}
+                >
+                  <span>{horrorPrompt.label}</span>
+                </button>
+              </div>
+            )}
+
+            {/* Active 7-second Lightbulb Riddle & Tip Card */}
+            {activeHintCard && (
+              <div className="pointer-events-none absolute bottom-36 left-1/2 z-20 w-[92vw] max-w-md -translate-x-1/2 rounded-2xl border border-amber-400/40 bg-zinc-900/94 p-3 text-left text-zinc-100 shadow-2xl backdrop-blur-md sm:bottom-20 sm:p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <div className="space-y-1 text-xs leading-snug">
+                    <p className="font-bold text-amber-300">{activeHintCard.riddle}</p>
+                    <p className="text-zinc-300">{activeHintCard.tip}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Desktop Lightbulb Hint Button (💡 at Bottom-Center with 18s Cooldown Ring) */}
+            {!horrorVictory && !isTouchDevice && (
+              <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+                <button
+                  type="button"
+                  onClick={triggerHint}
+                  disabled={hintCooldown > 0}
+                  title="Yordamchi maslahat"
+                  className={`relative flex h-12 w-12 items-center justify-center rounded-full border shadow-lg backdrop-blur-md transition-transform ${
+                    hintCooldown > 0
+                      ? "border-zinc-700 bg-zinc-900/85 text-zinc-500 cursor-not-allowed"
+                      : "border-amber-400/60 bg-zinc-900/95 text-amber-300 hover:scale-105 cursor-pointer"
+                  }`}
+                >
+                  <svg className="absolute inset-0 h-12 w-12 -rotate-90" viewBox="0 0 48 48">
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r="20"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.1)"
+                      strokeWidth="3"
+                    />
+                    {hintCooldown > 0 && (
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="20"
+                        fill="none"
+                        stroke="#F59E0B"
+                        strokeWidth="3"
+                        strokeDasharray="125.6"
+                        strokeDashoffset={125.6 * (1 - hintCooldown / 18)}
+                      />
+                    )}
+                  </svg>
+                  {hintCooldown > 0 ? (
+                    <span className="text-[11px] font-extrabold tabular-nums text-amber-300">
+                      {hintCooldown}
+                    </span>
+                  ) : (
+                    <Lightbulb className="h-5 w-5" />
+                  )}
+                </button>
+              </div>
+            )}
+
+            {/* Mobile Controls (Portrait & Landscape): Left Joystick + Ergonomic Right Thumb Cluster */}
+            {!horrorVictory && !horrorGameOver && isTouchDevice && (
+              <>
+                {!isHiddenState && (
+                  <div
+                    className="absolute z-20"
+                    style={{
+                      bottom: "max(1rem, env(safe-area-inset-bottom))",
+                      left: "max(1rem, env(safe-area-inset-left))",
+                    }}
+                  >
+                    <div
+                      onPointerDown={handleJoyPointerDown}
+                      onPointerMove={handleJoyPointerMove}
+                      onPointerUp={handleJoyPointerUp}
+                      onPointerCancel={handleJoyPointerUp}
+                      className="relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/40 bg-zinc-900/50 backdrop-blur-xs touch-none select-none"
+                      style={{ touchAction: "none" }}
+                    >
+                      <div
+                        style={{
+                          transform: `translate(${joystickThumb.x}px, ${joystickThumb.y}px)`,
+                        }}
+                        className="h-12 w-12 rounded-full border-2 border-white bg-[#FF7A18]/90 shadow-md"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  className="absolute z-20 flex flex-col items-end gap-2.5"
+                  style={{
+                    bottom: "max(1rem, env(safe-area-inset-bottom))",
+                    right: "max(0.9rem, env(safe-area-inset-right))",
+                  }}
+                >
+                  {/* Row of 48x48px Round Utility Buttons: Hint (💡), Crouch (C), Flashlight (E) */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={triggerHint}
+                      disabled={hintCooldown > 0}
+                      aria-label="Maslahat"
+                      className={`relative flex h-12 w-12 items-center justify-center rounded-full border shadow-lg backdrop-blur-md active:scale-95 ${
+                        hintCooldown > 0
+                          ? "border-zinc-700 bg-zinc-900/80 text-zinc-500"
+                          : "border-amber-400/60 bg-zinc-900/90 text-amber-300"
+                      }`}
+                    >
+                      <svg className="absolute inset-0 h-12 w-12 -rotate-90" viewBox="0 0 48 48">
+                        <circle
+                          cx="24"
+                          cy="24"
+                          r="20"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.12)"
+                          strokeWidth="3"
+                        />
+                        {hintCooldown > 0 && (
+                          <circle
+                            cx="24"
+                            cy="24"
+                            r="20"
+                            fill="none"
+                            stroke="#F59E0B"
+                            strokeWidth="3"
+                            strokeDasharray="125.6"
+                            strokeDashoffset={125.6 * (1 - hintCooldown / 18)}
+                          />
+                        )}
+                      </svg>
+                      {hintCooldown > 0 ? (
+                        <span className="text-[11px] font-extrabold tabular-nums text-amber-300">
+                          {hintCooldown}
+                        </span>
+                      ) : (
+                        <Lightbulb className="h-5 w-5" />
+                      )}
+                    </button>
+
+                    {!isHiddenState && (
+                      <button
+                        type="button"
+                        onClick={toggleCrouch}
+                        aria-label="Egilib yurish"
+                        className={`flex h-12 w-12 items-center justify-center rounded-full border text-xs font-extrabold shadow-lg backdrop-blur-md active:scale-95 ${
+                          isCrouched
+                            ? "border-sky-400 bg-sky-500/30 text-sky-100"
+                            : "border-zinc-700 bg-zinc-900/85 text-zinc-200"
+                        }`}
+                      >
+                        C
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={toggleFlashlight}
+                      aria-label="Fonar"
+                      className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-lg backdrop-blur-md active:scale-95 ${
+                        flashlightOn
+                          ? "border-amber-400/70 bg-amber-500/25 text-amber-200"
+                          : "border-zinc-700 bg-zinc-900/85 text-zinc-300"
+                      }`}
+                    >
+                      <Flashlight className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  {/* Large Primary Mandarin Context Action Button ("F") */}
+                  <button
+                    type="button"
+                    onClick={handleHorrorAction}
+                    disabled={!isHorrorActionReady}
+                    className={`flex min-h-[54px] min-w-[118px] items-center justify-center gap-2 rounded-2xl border px-4 py-2 text-sm font-extrabold shadow-xl backdrop-blur-md transition-all active:scale-95 ${
+                      isHorrorActionReady
+                        ? "border-amber-200/80 bg-[#FF7A18] text-white shadow-[#FF7A18]/40"
+                        : "border-zinc-700/80 bg-zinc-900/65 text-zinc-400 opacity-50"
+                    }`}
+                  >
+                    <span className="rounded-md bg-black/20 px-1.5 py-0.5 text-[11px] font-black">
+                      F
+                    </span>
+                    <span>{getMobileActionLabel(horrorPrompt)}</span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Desktop Controls Helper Strip (Bottom-Left) */}
+            {!horrorVictory && !horrorGameOver && !isTouchDevice && (
+              <div className="pointer-events-none flex absolute bottom-4 left-4 z-20 items-center gap-2.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 shadow-md backdrop-blur-xs">
+                <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5">WASD</kbd></span>
+                <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5">C</kbd> Egilish</span>
+                <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5">E</kbd> Fonar</span>
+                <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5">F</kbd> Harakat</span>
+                <span><kbd className="rounded bg-zinc-800 px-1.5 py-0.5">Y</kbd> Maslahat</span>
+                <span className="text-amber-300">
+                  {isPointerLocked ? "ESC — ozod" : "Bosing — qarash"}
+                </span>
+              </div>
+            )}
+
+            {/* Game Over Overlay (Caught by Monster) */}
+            {horrorGameOver && (
+              <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-4">
+                <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-red-500/50 bg-zinc-900 p-5 text-center text-white shadow-2xl sm:p-6">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/20 text-red-400">
+                    <Skull className="h-8 w-8" />
+                  </div>
+                  <h2 className="mt-3 font-[family-name:var(--font-fredoka)] text-2xl font-bold text-red-300">
+                    Maxluq sizni ushlab oldi!
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-300">
+                    Topilgan kalitlar: {collectedKeyIds.length}/3 • Yashirinish va ventilyatsiyadan foydalaning!
+                  </p>
+                  <div className="mt-5 flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={startHorror}
+                      className="min-h-[44px] flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-500 cursor-pointer"
+                    >
+                      Qayta boshlash
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setAppMode("selector");
+                      }}
+                      className="min-h-[44px] rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-bold text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+                    >
+                      Menyu
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Victory Overlay */}
+            {horrorVictory && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4">
+                <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-amber-400/40 bg-zinc-900 p-5 text-center text-white shadow-2xl sm:p-6">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-400">
+                    <Trophy className="h-8 w-8" />
+                  </div>
+                  <h2 className="mt-3 font-[family-name:var(--font-fredoka)] text-2xl font-bold">
+                    Uydan qochdingiz!
+                  </h2>
+                  <p className="mt-1 text-sm text-zinc-300">
+                    Barcha 3 ta kalit topildi va asosiy darvoza ochildi.
+                  </p>
+                  <div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-950 p-3">
+                    <div className="text-xs text-zinc-400">Ketgan vaqt</div>
+                    <div className="mt-0.5 font-[family-name:var(--font-fredoka)] text-3xl font-bold text-amber-400 tabular-nums">
+                      {formatTimeMMSS(horrorVictory.timeSec)}
+                    </div>
+                  </div>
+                  <div className="mt-5 flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={startHorror}
+                      className="min-h-[44px] flex-1 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#EA6A0B] cursor-pointer"
+                    >
+                      Qayta o‘ynash
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setAppMode("selector");
+                      }}
+                      className="min-h-[44px] rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-bold text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+                    >
+                      Menyu
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
         {/* === 2. ODDIY EKSKURSIYA HUD === */}
         {appMode === "tour" && (
           <>
             {/* Top-Left Room Detection Badge & Back */}
-            <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
+            <div
+              className="pointer-events-none absolute z-20 flex flex-wrap items-center gap-1.5 sm:gap-2"
+              style={{
+                top: "max(0.65rem, env(safe-area-inset-top))",
+                left: "max(0.65rem, env(safe-area-inset-left))",
+              }}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -1704,24 +3588,32 @@ export default function HouseFloorPlanPage() {
                   playClick();
                   setAppMode("selector");
                 }}
-                className="pointer-events-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#ECE7DF] bg-white/92 px-3 py-1.5 text-xs font-bold text-[#18181B] shadow-sm backdrop-blur-md hover:border-[#FF7A18] cursor-pointer"
+                className="pointer-events-auto inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#ECE7DF] bg-white/92 px-2.5 py-1 text-xs font-bold text-[#18181B] shadow-sm backdrop-blur-md hover:border-[#FF7A18] cursor-pointer sm:min-h-[40px] sm:gap-1.5 sm:px-3"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Chiqish</span>
+                <span className="hidden xs:inline sm:inline">Chiqish</span>
               </button>
 
-              <div className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#ECE7DF] bg-white/92 px-3.5 py-1.5 shadow-sm backdrop-blur-md">
+              <div className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#ECE7DF] bg-white/92 px-2.5 py-1 shadow-sm backdrop-blur-md sm:min-h-[40px] sm:gap-2 sm:px-3.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#FF7A18]" />
-                <span className="text-[11px] font-semibold text-[#52525B]">Xona:</span>
-                <span className="font-[family-name:var(--font-fredoka)] text-sm font-bold text-[#18181B]">
+                <span className="hidden text-[11px] font-semibold text-[#52525B] sm:inline">
+                  Xona:
+                </span>
+                <span className="max-w-[100px] truncate font-[family-name:var(--font-fredoka)] text-xs font-bold text-[#18181B] sm:max-w-none sm:text-sm">
                   {currentRoomName}
                 </span>
               </div>
             </div>
 
-            {/* Top-Right Camera View Toggle + Kunduz/Tun + Reset */}
-            <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-2">
-              <div className="inline-flex rounded-xl border border-[#ECE7DF] bg-white/92 p-1 shadow-sm backdrop-blur-md">
+            {/* Top-Right Camera View Toggle + Kunduz/Tun + Sound + Reset */}
+            <div
+              className="pointer-events-none absolute z-20 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2"
+              style={{
+                top: "max(0.65rem, env(safe-area-inset-top))",
+                right: "max(0.65rem, env(safe-area-inset-right))",
+              }}
+            >
+              <div className="pointer-events-auto inline-flex rounded-xl border border-[#ECE7DF] bg-white/92 p-1 shadow-sm backdrop-blur-md">
                 {(
                   [
                     { id: "first", label: "1-shaxs", Icon: User },
@@ -1739,14 +3631,16 @@ export default function HouseFloorPlanPage() {
                       playClick();
                       setTourCam(id);
                     }}
-                    className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors cursor-pointer sm:min-h-[34px] sm:px-2.5 sm:text-xs ${
                       tourCam === id
                         ? "bg-[#FF7A18] text-white"
                         : "text-[#52525B] hover:text-[#18181B]"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" />
-                    <span>{label}</span>
+                    <span className={id !== "plan" && isTouchDevice ? "hidden sm:inline" : ""}>
+                      {label}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -1754,15 +3648,34 @@ export default function HouseFloorPlanPage() {
               <button
                 type="button"
                 onClick={() => setIsNight((n) => !n)}
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-sm backdrop-blur-md transition-colors cursor-pointer ${
+                className={`pointer-events-auto inline-flex min-h-[38px] items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-bold shadow-sm backdrop-blur-md transition-colors cursor-pointer sm:min-h-[42px] sm:gap-1.5 sm:px-3 ${
                   isNight
                     ? "border-slate-700 bg-slate-900/95 text-amber-300"
                     : "border-[#ECE7DF] bg-white/92 text-[#18181B] hover:border-[#FF7A18]"
                 }`}
               >
-                {isNight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5 text-[#FF7A18]" />}
-                <span>{isNight ? "Tun" : "Kunduz"}</span>
+                {isNight ? (
+                  <Moon className="h-3.5 w-3.5" />
+                ) : (
+                  <Sun className="h-3.5 w-3.5 text-[#FF7A18]" />
+                )}
+                <span className="hidden sm:inline">{isNight ? "Tun" : "Kunduz"}</span>
               </button>
+
+              {isWalkthroughCam && (
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  aria-label="Ovozni yoqish yoki o‘chirish"
+                  className="pointer-events-auto inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[#ECE7DF] bg-white/92 text-[#18181B] shadow-sm backdrop-blur-md hover:border-[#FF7A18] cursor-pointer sm:min-h-[42px] sm:min-w-[42px]"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-4 w-4 text-[#FF7A18]" />
+                  ) : (
+                    <VolumeX className="h-4 w-4 text-[#52525B]" />
+                  )}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1775,7 +3688,7 @@ export default function HouseFloorPlanPage() {
                   simRef.current.pitch = -0.04;
                   playClick();
                 }}
-                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#ECE7DF] bg-white/92 px-2.5 text-[#18181B] shadow-sm backdrop-blur-md hover:border-[#FF7A18] cursor-pointer"
+                className="pointer-events-auto inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-xl border border-[#ECE7DF] bg-white/92 px-2 text-[#18181B] shadow-sm backdrop-blur-md hover:border-[#FF7A18] cursor-pointer sm:min-h-[42px] sm:min-w-[42px] sm:px-2.5"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -1794,9 +3707,9 @@ export default function HouseFloorPlanPage() {
               </div>
             )}
 
-            {/* Interactive Door Prompt [E] / Tap Button */}
-            {nearbyDoor && tourCam !== "plan" && (
-              <div className="absolute bottom-24 left-1/2 z-20 -translate-x-1/2 sm:bottom-16">
+            {/* Desktop Interactive Door Prompt [E] */}
+            {nearbyDoor && tourCam !== "plan" && !isTouchDevice && (
+              <div className="absolute bottom-16 left-1/2 z-20 -translate-x-1/2">
                 <button
                   type="button"
                   onClick={toggleNearestDoor}
@@ -1814,29 +3727,73 @@ export default function HouseFloorPlanPage() {
               </div>
             )}
 
-            {/* Mobile Virtual Thumb Joystick (Bottom-Left) */}
-            {isWalkthroughCam && (
-              <div className="sm:hidden absolute bottom-5 left-5 z-20">
+            {/* Mobile Virtual Thumb Joystick (Bottom-Left) + Thumb Action Buttons (Bottom-Right) */}
+            {isWalkthroughCam && isTouchDevice && (
+              <>
                 <div
-                  onPointerDown={handleJoyPointerDown}
-                  onPointerMove={handleJoyPointerMove}
-                  onPointerUp={handleJoyPointerUp}
-                  onPointerCancel={handleJoyPointerUp}
-                  className="relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/60 bg-[#18181B]/25 backdrop-blur-xs touch-none"
+                  className="absolute z-20"
+                  style={{
+                    bottom: "max(1rem, env(safe-area-inset-bottom))",
+                    left: "max(1rem, env(safe-area-inset-left))",
+                  }}
                 >
                   <div
-                    style={{
-                      transform: `translate(${joystickThumb.x}px, ${joystickThumb.y}px)`,
-                    }}
-                    className="h-12 w-12 rounded-full border-2 border-white bg-[#FF7A18]/90 shadow-md"
-                  />
+                    onPointerDown={handleJoyPointerDown}
+                    onPointerMove={handleJoyPointerMove}
+                    onPointerUp={handleJoyPointerUp}
+                    onPointerCancel={handleJoyPointerUp}
+                    className="relative flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/60 bg-[#18181B]/25 backdrop-blur-xs touch-none select-none"
+                    style={{ touchAction: "none" }}
+                  >
+                    <div
+                      style={{
+                        transform: `translate(${joystickThumb.x}px, ${joystickThumb.y}px)`,
+                      }}
+                      className="h-12 w-12 rounded-full border-2 border-white bg-[#FF7A18]/90 shadow-md"
+                    />
+                  </div>
                 </div>
-              </div>
+
+                <div
+                  className="absolute z-20 flex flex-col items-end gap-2.5"
+                  style={{
+                    bottom: "max(1rem, env(safe-area-inset-bottom))",
+                    right: "max(0.9rem, env(safe-area-inset-right))",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={cycleTourCamera}
+                    className="flex min-h-[48px] min-w-[74px] items-center justify-center gap-1.5 rounded-2xl border border-[#ECE7DF] bg-white/92 px-3 py-2 text-xs font-extrabold text-[#18181B] shadow-md backdrop-blur-md active:scale-95"
+                  >
+                    {tourCam === "first" ? (
+                      <User className="h-4 w-4 text-[#FF7A18]" />
+                    ) : (
+                      <Users className="h-4 w-4 text-[#FF7A18]" />
+                    )}
+                    <span>{tourCam === "first" ? "1/3" : "3/1"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={toggleNearestDoor}
+                    disabled={!nearbyDoor}
+                    className={`flex min-h-[52px] min-w-[104px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-extrabold shadow-lg backdrop-blur-md transition-all active:scale-95 ${
+                      nearbyDoor
+                        ? "border-amber-200 bg-[#FF7A18] text-white shadow-[#FF7A18]/35"
+                        : "border-[#ECE7DF] bg-white/75 text-[#52525B] opacity-50"
+                    }`}
+                  >
+                    <DoorOpen className="h-4 w-4" />
+                    <span>{nearbyDoor ? (nearbyDoor.isOpen ? "Yopish" : "Eshik") : "Eshik"}</span>
+                  </button>
+                </div>
+              </>
             )}
 
             {/* Bottom Controls Helper Bar (Desktop) */}
-            {isWalkthroughCam && (
-              <div className="pointer-events-none hidden sm:flex absolute bottom-3 left-1/2 z-20 -translate-x-1/2 items-center gap-3 rounded-xl border border-[#ECE7DF] bg-white/90 px-3.5 py-2 text-[11px] font-semibold text-[#18181B] shadow-sm backdrop-blur-xs whitespace-nowrap">
+            {isWalkthroughCam && !isTouchDevice && (
+              <div className="pointer-events-none flex absolute bottom-3 left-1/2 z-20 -translate-x-1/2 items-center gap-3 rounded-xl border border-[#ECE7DF] bg-white/90 px-3.5 py-2 text-[11px] font-semibold text-[#18181B] shadow-sm backdrop-blur-xs whitespace-nowrap">
                 <span>
                   <kbd className="rounded bg-[#FAF8F5] px-1.5 py-0.5 font-bold">WASD</kbd> Yurish
                 </span>
