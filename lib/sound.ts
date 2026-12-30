@@ -3,6 +3,7 @@
 let audioCtx: AudioContext | null = null;
 let soundEnabledCache = true;
 let lastScratchAt = 0;
+let lastTickAt = 0;
 
 export function setGlobalSoundEnabled(enabled: boolean) {
   soundEnabledCache = enabled;
@@ -90,8 +91,6 @@ export function playRifleShot() {
   if (!ctx) return;
 
   const now = ctx.currentTime;
-
-  // Pneumatic thump
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = "triangle";
@@ -104,7 +103,6 @@ export function playRifleShot() {
   osc.start(now);
   osc.stop(now + 0.13);
 
-  // Crisp air-snap burst
   const bufferSize = Math.floor(ctx.sampleRate * 0.085);
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -152,7 +150,6 @@ export function playCanClang() {
 }
 
 export function playBullseyeHit(isCenter: boolean) {
-  // Snappy wooden knock + chime
   playTone(290, 0.065, "triangle", 0.09, 0.015);
   if (isCenter) {
     playTone(880, 0.1, "sine", 0.08, 0.03);
@@ -176,7 +173,6 @@ export function playTimeUp() {
   playTone(240, 0.22, "triangle", 0.07, 0.11);
 }
 
-// Subtle felt-tip marker scratch while drawing
 export function playMarkerScratch(speed = 5) {
   const ctx = getContext();
   if (!ctx) return;
@@ -209,4 +205,72 @@ export function playMarkerScratch(speed = 5) {
   filter.connect(gain);
   gain.connect(ctx.destination);
   noise.start(now);
+}
+
+// Reaction game SFX
+export function playGreenSignal() {
+  playTone(880, 0.1, "sine", 0.11, 0);
+  playTone(1174.66, 0.12, "sine", 0.09, 0.04);
+}
+
+export function playErrorBuzz() {
+  playTone(180, 0.14, "sawtooth", 0.08, 0);
+  playTone(140, 0.16, "sawtooth", 0.08, 0.09);
+}
+
+// Tower game SFX
+export function playTowerRelease() {
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(420, now);
+  osc.frequency.exponentialRampToValueAtTime(220, now + 0.09);
+  gain.gain.setValueAtTime(0.06, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.1);
+}
+
+export function playTowerLand(isPerfect: boolean, combo: number) {
+  playTone(155, 0.09, "triangle", 0.12, 0);
+  if (isPerfect) {
+    const base = Math.min(1200, 560 + combo * 70);
+    playTone(base, 0.11, "sine", 0.08, 0.03);
+    playTone(base * 1.25, 0.15, "triangle", 0.08, 0.09);
+  }
+}
+
+export function playTowerMiss() {
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(480, now);
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.28);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.32);
+}
+
+// Angle game SFX
+export function playSliderTick() {
+  const now = performance.now();
+  if (now - lastTickAt < 35) return;
+  lastTickAt = now;
+  playTone(720, 0.022, "triangle", 0.028);
+}
+
+export function playRevealChime() {
+  playTone(587.33, 0.09, "sine", 0.08, 0);
+  playTone(783.99, 0.13, "sine", 0.08, 0.06);
 }

@@ -9,6 +9,9 @@ const KEYS = {
   spendState: "just_spend_elon_v1",
   shootingBest: "just_shooting_best_v1",
   drawBest: "just_draw_best_v2",
+  reactionBest: "just_reaction_best_v1",
+  towerBest: "just_tower_best_v1",
+  angleBest: "just_angle_best_v1",
 };
 
 export function getSavedLang(): Lang {
@@ -163,7 +166,7 @@ export function saveBestShootingScore(record: ShootingBestRecord): boolean {
 }
 
 export interface DrawBestRecord {
-  bestRoundGuessed: number; // out of 6
+  bestRoundGuessed: number;
   bestStreak: number;
   totalGuessed: number;
   updatedAt: number;
@@ -211,4 +214,141 @@ export function recordDrawProgress(opts: {
   }
 
   return next;
+}
+
+// Reaction Time Test best records
+export interface ReactionBestRecord {
+  bestSingleMs: number | null;
+  bestAvgMs: number | null;
+  updatedAt: number;
+}
+
+export function getBestReactionScore(): ReactionBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.reactionBest);
+    if (!raw) return null;
+    return JSON.parse(raw) as ReactionBestRecord;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestReactionScore(opts: {
+  singleMs?: number;
+  avgMs?: number;
+}): { record: ReactionBestRecord; newSingle: boolean; newAvg: boolean } {
+  const current = getBestReactionScore() ?? {
+    bestSingleMs: null,
+    bestAvgMs: null,
+    updatedAt: Date.now(),
+  };
+
+  let newSingle = false;
+  let newAvg = false;
+  let nextSingle = current.bestSingleMs;
+  let nextAvg = current.bestAvgMs;
+
+  if (
+    typeof opts.singleMs === "number" &&
+    (nextSingle === null || opts.singleMs < nextSingle)
+  ) {
+    nextSingle = opts.singleMs;
+    newSingle = true;
+  }
+
+  if (
+    typeof opts.avgMs === "number" &&
+    (nextAvg === null || opts.avgMs < nextAvg)
+  ) {
+    nextAvg = opts.avgMs;
+    newAvg = true;
+  }
+
+  const record: ReactionBestRecord = {
+    bestSingleMs: nextSingle,
+    bestAvgMs: nextAvg,
+    updatedAt: Date.now(),
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(KEYS.reactionBest, JSON.stringify(record));
+    } catch {}
+  }
+
+  return { record, newSingle, newAvg };
+}
+
+// Tower game best records
+export interface TowerBestRecord {
+  bestFloors: number;
+  bestScore: number;
+  updatedAt: number;
+}
+
+export function getBestTowerScore(): TowerBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.towerBest);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TowerBestRecord;
+    if (typeof parsed.bestScore === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestTowerScore(floors: number, score: number): boolean {
+  const current = getBestTowerScore();
+  const isNewRecord = !current || score > current.bestScore;
+  const next: TowerBestRecord = {
+    bestFloors: Math.max(current?.bestFloors ?? 0, floors),
+    bestScore: Math.max(current?.bestScore ?? 0, score),
+    updatedAt: Date.now(),
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(KEYS.towerBest, JSON.stringify(next));
+    } catch {}
+  }
+  return isNewRecord;
+}
+
+// Angle estimation best records
+export interface AngleBestRecord {
+  bestScore: number; // out of 500
+  bestAvgError: number; // lowest avg deg error
+  updatedAt: number;
+}
+
+export function getBestAngleScore(): AngleBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.angleBest);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AngleBestRecord;
+    if (typeof parsed.bestScore === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestAngleScore(score: number, avgError: number): boolean {
+  const current = getBestAngleScore();
+  const isNewRecord = !current || score > current.bestScore;
+  const next: AngleBestRecord = {
+    bestScore: Math.max(current?.bestScore ?? 0, score),
+    bestAvgError:
+      current === null ? avgError : Math.min(current.bestAvgError, avgError),
+    updatedAt: Date.now(),
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(KEYS.angleBest, JSON.stringify(next));
+    } catch {}
+  }
+  return isNewRecord;
 }

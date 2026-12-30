@@ -134,6 +134,80 @@ export interface Dictionary {
       receiptHeader: string;
       receiptFooter: string;
     };
+    reaction: {
+      title: string;
+      shortDesc: string;
+      intro: string;
+      rules: string;
+      idleTitle: string;
+      idleHint: string;
+      waitingTitle: string;
+      waitingHint: string;
+      tooEarlyTitle: string;
+      tooEarlyHint: string;
+      goTitle: string;
+      resultNextHint: string;
+      rankCheetah: string;
+      rankFast: string;
+      rankHuman: string;
+      rankSleepy: string;
+      attemptLabel: (idx: number, total: number) => string;
+      avgLabel: string;
+      bestSingleLabel: string;
+      bestAvgLabel: string;
+      newRecord: string;
+      playAgain: string;
+      spaceHint: string;
+      shareTemplate: (avgMs: number, bestMs: number) => string;
+    };
+    tower: {
+      title: string;
+      shortDesc: string;
+      intro: string;
+      rules: string;
+      floorsLabel: string;
+      scoreLabel: string;
+      comboLabel: string;
+      livesLabel: string;
+      bestLabel: string;
+      perfectText: string;
+      missText: string;
+      tapToStart: string;
+      tapToDropHint: string;
+      gameOverTitle: string;
+      finalFloors: string;
+      finalScore: string;
+      newRecord: string;
+      playAgain: string;
+      shareTemplate: (floors: number, score: number) => string;
+    };
+    angle: {
+      title: string;
+      shortDesc: string;
+      intro: string;
+      rules: string;
+      roundLabel: (idx: number, total: number) => string;
+      yourGuessLabel: string;
+      checkBtn: string;
+      nextBtn: string;
+      finishBtn: string;
+      actualLabel: string;
+      guessLabel: string;
+      diffLabel: string;
+      pointsLabel: string;
+      exactHitMsg: string;
+      greatHitMsg: string;
+      goodHitMsg: string;
+      offHitMsg: string;
+      summaryTitle: string;
+      totalScoreLabel: string;
+      avgErrorLabel: string;
+      bestScoreLabel: string;
+      bestAvgErrorLabel: string;
+      newRecord: string;
+      playAgain: string;
+      shareTemplate: (score: number, avgDiff: string) => string;
+    };
   };
 }
 
@@ -290,6 +364,89 @@ export const dictionaries: Record<Lang, Dictionary> = {
         receiptHeader: "🧾 just. — Ilon Maskning $962B boyligi cheki",
         receiptFooter: "Qolgan naqd pul:",
       },
+      reaction: {
+        title: "Yashilga bos!",
+        shortDesc: "Reaksiya tezligingizni millisekundlarda o‘lchang.",
+        intro:
+          "Ekran yashil rangga kirishi bilanoq imkon qadar tez bosing! 5 ta urinishdan o‘rtacha tezligingiz hisoblanadi.",
+        rules:
+          "Qoidalar: Qizil/sariq kutilayotgan holatda shoshilmang — yashil chiqishi bilan bosing (yoki SPACE tugmasini bosing).",
+        idleTitle: "Boshlash uchun bosing",
+        idleHint: "5 ta urinish — o‘rtacha reaksiya tezligi",
+        waitingTitle: "Yashilni kuting...",
+        waitingHint: "Hali bosmang!",
+        tooEarlyTitle: "Erta bosdingiz!",
+        tooEarlyHint: "Yashil bo‘lishini kuting. Davom etish uchun bosing.",
+        goTitle: "BOSING!",
+        resultNextHint: "Keyingi urinish uchun bosing",
+        rankCheetah: "Gepard / Kiber-reaksiya!",
+        rankFast: "Tezkor! O‘rtachadan ancha yaxshi.",
+        rankHuman: "Yaxshi, oddiy inson darajasi.",
+        rankSleepy: "Biroz uyqusirab qoldingizmi?",
+        attemptLabel: (idx, total) => `Urinish ${idx} / ${total}`,
+        avgLabel: "O‘rtacha",
+        bestSingleLabel: "Eng tezkor",
+        bestAvgLabel: "Rekord o‘rtacha",
+        newRecord: "Yangi rekord!",
+        playAgain: "Qayta o‘ynash",
+        spaceHint: "Yoki SPACE tugmasi / ekranga teging",
+        shareTemplate: (avgMs, bestMs) =>
+          `just. ⚡ Yashilga bos! o‘yinida o‘rtacha ${avgMs} ms (eng tez: ${bestMs} ms) natija ko‘rsatdim!`,
+      },
+      tower: {
+        title: "Minora Qur",
+        shortDesc: "Tebranuvchi kranda qavatlarni ustma-ust aniq tashlang.",
+        intro:
+          "Kran kancasidan tebranayotgan qavatlarni aniq ustma-ust tushirib, osmono‘par minora quring!",
+        rules:
+          "Qoidalar: Qavatni tushirish uchun ekranga bosing (yoki SPACE). Aniq tushirish kombo beradi; 3 ta urinish (jon) bor.",
+        floorsLabel: "Qavat",
+        scoreLabel: "Ball",
+        comboLabel: "Kombo",
+        livesLabel: "Jon",
+        bestLabel: "Rekord",
+        perfectText: "ANIQ!",
+        missText: "Tushib ketdi!",
+        tapToStart: "Boshlash uchun bosing",
+        tapToDropHint: "Qavatni tushirish uchun bosing yoki SPACE",
+        gameOverTitle: "Minora yakunlandi!",
+        finalFloors: "Jami qavat",
+        finalScore: "Umumiy ball",
+        newRecord: "Yangi rekord!",
+        playAgain: "Qayta o‘ynash",
+        shareTemplate: (floors, score) =>
+          `just. 🏗️ Minora Qur o‘yinida ${floors} qavatli minora (${score} ball) qurdim!`,
+      },
+      angle: {
+        title: "Necha Gradus?",
+        shortDesc: "Tasodifiy burchak necha gradus ekanini toping.",
+        intro:
+          "Ko‘z o‘lchovingizni sinang! 5 ta bosqichda ko‘rsatilgan burchakning necha gradus ekanini taxmin qiling.",
+        rules:
+          "Qoidalar: Slayder yoki +/- tugmalar yordamida 0°–360° oralig‘ida javob tanlang va Tekshirish tugmasini bosing.",
+        roundLabel: (idx, total) => `Burchak ${idx} / ${total}`,
+        yourGuessLabel: "Sizning taxminingiz",
+        checkBtn: "Tekshirish",
+        nextBtn: "Keyingi burchak",
+        finishBtn: "Natijani ko‘rish",
+        actualLabel: "Haqiqiy",
+        guessLabel: "Sizniki",
+        diffLabel: "Farq",
+        pointsLabel: "Ball",
+        exactHitMsg: "Qoyil! 0° farq — mutlaqo aniq!",
+        greatHitMsg: "Zo‘r ko‘z! Juda yaqin!",
+        goodHitMsg: "Yaxshi taxmin!",
+        offHitMsg: "Keyingi burchakda aniqroq bo‘lasiz!",
+        summaryTitle: "5 ta burchak natijasi",
+        totalScoreLabel: "Umumiy ball",
+        avgErrorLabel: "O‘rtacha farq",
+        bestScoreLabel: "Eng yaxshi ball",
+        bestAvgErrorLabel: "Eng kam farq",
+        newRecord: "Yangi rekord!",
+        playAgain: "Qayta o‘ynash",
+        shareTemplate: (score, avgDiff) =>
+          `just. 📐 Necha Gradus? o‘yinida ${score}/500 ball (o‘rtacha farq: ${avgDiff}°) to‘pladim!`,
+      },
     },
   },
   kaa: {
@@ -443,6 +600,89 @@ export const dictionaries: Record<Lang, Dictionary> = {
         maxBuy: "Maks",
         receiptHeader: "🧾 just. — Ilon Masktıń $962B baylıǵı cheki",
         receiptFooter: "Qalǵan naq pul:",
+      },
+      reaction: {
+        title: "Jasılǵa bas!",
+        shortDesc: "Reakciya tezligińizdi millisekundlarda ólsheń.",
+        intro:
+          "Ekran jasıl reńge kirisi menen múmkin bolǵanınsha tez basıń! 5 háreketten ortasha tezligińiz esaplanadı.",
+        rules:
+          "Qaǵıydalar: Qızıl/sarı kútiw jaǵdayında asıqpań — jasıl shıǵıwı menen basıń (yamasa SPACE túymesin basıń).",
+        idleTitle: "Baslaw ushın basıń",
+        idleHint: "5 háreket — ortasha reakciya tezligi",
+        waitingTitle: "Jasıldı kútiń...",
+        waitingHint: "Ele baspań!",
+        tooEarlyTitle: "Erte bastıńız!",
+        tooEarlyHint: "Jasıl bolıwın kútiń. Dawam etiw ushın basıń.",
+        goTitle: "BASIŃ!",
+        resultNextHint: "Keyingi háreket ushın basıń",
+        rankCheetah: "Gepard / Kiber-reakciya!",
+        rankFast: "Tezkor! Ortashadan ádewir jaqsı.",
+        rankHuman: "Jaqsı, ápiwayı insan dárejesi.",
+        rankSleepy: "Azmaz uyqısırap qaldıńız ba?",
+        attemptLabel: (idx, total) => `Háreket ${idx} / ${total}`,
+        avgLabel: "Ortasha",
+        bestSingleLabel: "Eń tez",
+        bestAvgLabel: "Rekord ortasha",
+        newRecord: "Jańa rekord!",
+        playAgain: "Qayta oynaw",
+        spaceHint: "Yamasa SPACE túymesi / ekranǵa tiyiń",
+        shareTemplate: (avgMs, bestMs) =>
+          `just. ⚡ Jasılǵa bas! oyınında ortasha ${avgMs} ms (eń tez: ${bestMs} ms) nátiyje kórsettim!`,
+      },
+      tower: {
+        title: "Minora Qur",
+        shortDesc: "Terbeliwshi kranda qabatlardı ústine anıq túsiriń.",
+        intro:
+          "Kran ilgiginen terbelip turǵan qabatlardı anıq ústine túsirip, kókke jetetuǵın minora quriń!",
+        rules:
+          "Qaǵıydalar: Qabattı túsiriw ushın ekranǵa basıń (yamasa SPACE). Anıq túsiriw kombo beredi; 3 múmkinshilik (jan) bar.",
+        floorsLabel: "Qabat",
+        scoreLabel: "Ball",
+        comboLabel: "Kombo",
+        livesLabel: "Jan",
+        bestLabel: "Rekord",
+        perfectText: "ANIQ!",
+        missText: "Túsip ketti!",
+        tapToStart: "Baslaw ushın basıń",
+        tapToDropHint: "Qabattı túsiriw ushın basıń yamasa SPACE",
+        gameOverTitle: "Minora tamamlandı!",
+        finalFloors: "Jámi qabat",
+        finalScore: "Ulıwma ball",
+        newRecord: "Jańa rekord!",
+        playAgain: "Qayta oynaw",
+        shareTemplate: (floors, score) =>
+          `just. 🏗️ Minora Qur oyınında ${floors} qabatlı minora (${score} ball) qurdım!`,
+      },
+      angle: {
+        title: "Neshe Gradus?",
+        shortDesc: "Tosınnan múyesh neshe gradus ekenin tabıń.",
+        intro:
+          "Kóz ólshemińizdi sınań! 5 basqıshta kórsetilgen múyeshtiń neshe gradus ekenin boljań.",
+        rules:
+          "Qaǵıydalar: Slayder yamasa +/- túymeler járdeminde 0°–360° aralıǵında juwap tańlań hám Tekseriw túymesin basıń.",
+        roundLabel: (idx, total) => `Múyesh ${idx} / ${total}`,
+        yourGuessLabel: "Sizdiń boljamıńız",
+        checkBtn: "Tekseriw",
+        nextBtn: "Keyingi múyesh",
+        finishBtn: "Nátiyjeni kóriw",
+        actualLabel: "Haqıyqıy",
+        guessLabel: "Sizdiki",
+        diffLabel: "Ayırmashılıq",
+        pointsLabel: "Ball",
+        exactHitMsg: "Qoyıl! 0° ayırmashılıq — pútkilley anıq!",
+        greatHitMsg: "Zor kóz! Júdá jaqın!",
+        goodHitMsg: "Jaqsı boljam!",
+        offHitMsg: "Keyingi múyeshte anıǵıraq bolasız!",
+        summaryTitle: "5 múyesh nátiyjesi",
+        totalScoreLabel: "Ulıwma ball",
+        avgErrorLabel: "Ortasha ayırma",
+        bestScoreLabel: "Eń jaqsı ball",
+        bestAvgErrorLabel: "Eń az ayırma",
+        newRecord: "Jańa rekord!",
+        playAgain: "Qayta oynaw",
+        shareTemplate: (score, avgDiff) =>
+          `just. 📐 Neshe Gradus? oyınında ${score}/500 ball (ortasha ayırma: ${avgDiff}°) jıynadım!`,
       },
     },
   },

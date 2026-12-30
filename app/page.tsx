@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Play } from "lucide-react";
+import { Play, Zap } from "lucide-react";
 import { useApp } from "@/components/AppContext";
 import { FallbackImage } from "@/components/FallbackImage";
 import { playClick } from "@/lib/sound";
@@ -21,7 +21,7 @@ export default function HomePage() {
         </p>
       </div>
 
-      {/* 4-Column neal.fun-style Game Grid */}
+      {/* Responsive neal.fun-style Game Grid */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {/* Card 1: Chiz va Top (Typography Banner) */}
         <Link
@@ -200,6 +200,139 @@ export default function HomePage() {
             </h2>
             <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
               {t.games.spend.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        {/* Card 5: Yashilga bos! (Reaction Time Test) */}
+        <Link
+          href="/games/reaction"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#16A34A] to-[#22C55E] p-4 flex flex-col items-center justify-center border-b border-[#ECE7DF]">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-xs transition-transform duration-300 group-hover:scale-110">
+              <Zap className="h-8 w-8 text-white fill-white" />
+            </div>
+            <span className="mt-2 font-[family-name:var(--font-fredoka)] text-xl font-bold text-white drop-shadow-xs">
+              218 ms
+            </span>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.reaction.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.reaction.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        {/* Card 6: Minora Qur (Tower Builder SVG Banner) */}
+        <Link
+          href="/games/tower"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-b from-[#E0F2FE] via-[#FAF8F5] to-[#FFF3E8] flex items-end justify-center border-b border-[#ECE7DF] pt-4">
+            <svg
+              viewBox="0 0 180 120"
+              className="h-full w-40 transition-transform duration-300 group-hover:translate-y-0.5"
+              aria-hidden="true"
+            >
+              {/* Crane cable & top swinging floor */}
+              <line x1="90" y1="0" x2="90" y2="24" stroke="#334155" strokeWidth="2.5" />
+              <circle cx="90" cy="24" r="3.5" fill="#FF7A18" stroke="#18181B" strokeWidth="1.5" />
+              <rect x="64" y="27" width="52" height="22" rx="3" fill="#FFF3E8" stroke="#7C2D12" strokeWidth="2" />
+              <rect x="65" y="28" width="50" height="4" fill="#FF7A18" />
+              <rect x="72" y="36" width="9" height="8" rx="1.5" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+              <rect x="86" y="36" width="9" height="8" rx="1.5" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+              <rect x="100" y="36" width="9" height="8" rx="1.5" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+
+              {/* Stacked lower floors */}
+              <rect x="62" y="64" width="56" height="24" rx="3" fill="#FDE6CE" stroke="#7C2D12" strokeWidth="2" />
+              <rect x="63" y="65" width="54" height="4" fill="#EA6A0B" />
+              <rect x="71" y="73" width="9" height="9" rx="1.5" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+              <rect x="86" y="73" width="9" height="9" rx="1.5" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+              <rect x="101" y="73" width="9" height="9" rx="1.5" fill="#FEF08A" stroke="#9A3412" strokeWidth="1" />
+
+              <rect x="64" y="88" width="56" height="24" rx="3" fill="#FFF8F1" stroke="#7C2D12" strokeWidth="2" />
+              <rect x="65" y="89" width="54" height="4" fill="#FF7A18" />
+              <rect x="52" y="112" width="80" height="10" rx="2" fill="#3F3F46" />
+            </svg>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.tower.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.tower.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        {/* Card 7: Necha Gradus? (Angle Estimator SVG Banner) */}
+        <Link
+          href="/games/angle"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#FFF9F4] via-white to-[#FFF3E8] flex items-center justify-center border-b border-[#ECE7DF]">
+            <svg viewBox="0 0 160 120" className="h-28 w-36" aria-hidden="true">
+              <circle cx="80" cy="72" r="42" fill="#FAF8F5" stroke="#ECE7DF" strokeWidth="2" />
+              {/* Orange angle sector */}
+              <path
+                d="M 80 72 L 116 72 A 36 36 0 0 0 54 47 Z"
+                fill="rgba(255, 122, 24, 0.25)"
+              />
+              <path
+                d="M 116 72 A 36 36 0 0 0 54 47"
+                fill="none"
+                stroke="#FF7A18"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+              />
+              {/* Rays */}
+              <line x1="80" y1="72" x2="128" y2="72" stroke="#18181B" strokeWidth="3.5" strokeLinecap="round" />
+              <line x1="80" y1="72" x2="46" y2="39" stroke="#18181B" strokeWidth="3.5" strokeLinecap="round" />
+              <circle cx="80" cy="72" r="4.5" fill="#FF7A18" stroke="#18181B" strokeWidth="2" />
+              <text
+                x="88"
+                y="56"
+                className="font-[family-name:var(--font-fredoka)] text-[14px] font-bold"
+                fill="#EA6A0B"
+              >
+                ?°
+              </text>
+            </svg>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.angle.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.angle.shortDesc}
             </p>
             <div className="mt-auto pt-4">
               <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
