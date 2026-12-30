@@ -274,3 +274,56 @@ export function playRevealChime() {
   playTone(587.33, 0.09, "sine", 0.08, 0);
   playTone(783.99, 0.13, "sine", 0.08, 0.06);
 }
+
+// /house walkthrough SFX
+export function playFootstep(surface: "tile" | "carpet" | "wood") {
+  const ctx = getContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const duration = surface === "carpet" ? 0.07 : 0.055;
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  if (surface === "carpet") {
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(360, now);
+  } else if (surface === "wood") {
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(680, now);
+  } else {
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1350, now);
+  }
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(surface === "carpet" ? 0.07 : 0.085, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start(now);
+
+  if (surface !== "carpet") {
+    playTone(surface === "wood" ? 190 : 310, 0.038, "triangle", 0.03, 0);
+  }
+}
+
+export function playDoorSwing(isOpening: boolean) {
+  if (isOpening) {
+    playTone(170, 0.08, "triangle", 0.065, 0);
+    playTone(260, 0.11, "sine", 0.05, 0.04);
+  } else {
+    playTone(230, 0.07, "triangle", 0.06, 0);
+    playTone(135, 0.12, "triangle", 0.075, 0.05);
+  }
+}

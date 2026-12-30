@@ -43,4 +43,5 @@ next-env.d.ts
 # raw source images at repo root (organized copies live in /public/images)
 /*.jpg
 /*.jpeg
+/3d/
 
