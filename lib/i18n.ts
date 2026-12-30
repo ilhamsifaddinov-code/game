@@ -208,6 +208,10 @@ export interface Dictionary {
       playAgain: string;
       shareTemplate: (score: number, avgDiff: string) => string;
     };
+    house: {
+      title: string;
+      shortDesc: string;
+    };
   };
 }
 
@@ -447,6 +451,10 @@ export const dictionaries: Record<Lang, Dictionary> = {
         shareTemplate: (score, avgDiff) =>
           `just. 📐 Necha Gradus? o‘yinida ${score}/500 ball (o‘rtacha farq: ${avgDiff}°) to‘pladim!`,
       },
+      house: {
+        title: "3D Mening Uyim",
+        shortDesc: "10 xonali real uy bo‘ylab 1-shaxs va 3-shaxsda sayohat.",
+      },
     },
   },
   kaa: {
@@ -683,6 +691,10 @@ export const dictionaries: Record<Lang, Dictionary> = {
         playAgain: "Qayta oynaw",
         shareTemplate: (score, avgDiff) =>
           `just. 📐 Neshe Gradus? oyınında ${score}/500 ball (ortasha ayırma: ${avgDiff}°) jıynadım!`,
+      },
+      house: {
+        title: "3D Meniń Úyim",
+        shortDesc: "10 bólmeli real úy boylap 1-shaxs hám 3-shaxsta sayaxat.",
       },
     },
   },

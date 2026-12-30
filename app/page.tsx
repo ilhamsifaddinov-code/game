@@ -342,6 +342,88 @@ export default function HomePage() {
             </div>
           </div>
         </Link>
+
+        {/* Card 8: 3D Mening Uyim (Isometric House SVG Banner) */}
+        <Link
+          href="/house"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#FFF8F1] via-[#FAF8F5] to-[#FFEAD6] flex items-center justify-center border-b border-[#ECE7DF]">
+            <span className="absolute top-3 right-3 rounded-full bg-[#FF7A18]/15 px-2.5 py-0.5 font-[family-name:var(--font-fredoka)] text-xs font-extrabold text-[#EA6A0B]">
+              3D
+            </span>
+            <svg
+              viewBox="0 0 180 130"
+              className="h-32 w-44 transition-transform duration-300 group-hover:scale-105"
+              aria-hidden="true"
+            >
+              {/* Subtle ground shadow */}
+              <polygon points="28,96 92,118 154,94 90,72" fill="#ECE7DF" />
+              {/* Left wall */}
+              <polygon
+                points="34,54 90,76 90,112 34,90"
+                fill="#FFFFFF"
+                stroke="#18181B"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              {/* Right wall */}
+              <polygon
+                points="90,76 146,54 146,90 90,112"
+                fill="#F4EFE6"
+                stroke="#18181B"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              {/* Roof */}
+              <polygon
+                points="26,56 90,26 154,56 90,78"
+                fill="#FF7A18"
+                stroke="#18181B"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              <polygon
+                points="34,55 90,31 146,55 90,73"
+                fill="#FF9442"
+                opacity="0.55"
+              />
+              {/* Front door on right wall */}
+              <polygon
+                points="108,82 124,76 124,99 108,105"
+                fill="#27272A"
+                stroke="#18181B"
+                strokeWidth="1.6"
+              />
+              {/* Warm glowing window on left wall */}
+              <polygon
+                points="50,67 68,74 68,89 50,82"
+                fill="#BAE6FD"
+                stroke="#18181B"
+                strokeWidth="1.8"
+              />
+              {/* Tiny Roblox explorer dot on threshold */}
+              <rect x="83" y="88" width="9" height="12" rx="2" fill="#FF7A18" stroke="#18181B" strokeWidth="1.5" />
+              <rect x="84.5" y="81" width="6" height="6" rx="1.5" fill="#F6C89F" stroke="#18181B" strokeWidth="1.4" />
+            </svg>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.house.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.house.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
       </div>
 
       {/* Minimal footer */}
