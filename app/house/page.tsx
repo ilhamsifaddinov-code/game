@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Moon,
   RotateCcw,
+  RotateCw,
   ShieldAlert,
   Skull,
   Smartphone,
@@ -28,7 +29,6 @@ import {
   Utensils,
   Volume2,
   VolumeX,
-  X,
 } from "lucide-react";
 import {
   HOUSE_DEPTH,
@@ -770,6 +770,7 @@ function buildWallsGroup(targetGroup: THREE.Group, wallHeight: number) {
 
 export default function HouseFloorPlanPage() {
   const { soundEnabled, toggleSound } = useApp();
+  const stageRootRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -847,8 +848,10 @@ export default function HouseFloorPlanPage() {
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
-  const [landscapeTipDismissed, setLandscapeTipDismissed] = useState(false);
+  const [cssRotatedLandscape, setCssRotatedLandscape] = useState(false);
   const isTouchRef = useRef(false);
+  const cssRotatedRef = useRef(false);
+  const isLandscapeBlockedRef = useRef(false);
 
   // High-frequency refs synced with React state for 60fps simulation loop
   const modeStateRef = useRef<{ appMode: AppMode; tourCam: TourCamMode }>({
@@ -1165,9 +1168,46 @@ export default function HouseFloorPlanPage() {
     }
   }, [showToast]);
 
+  const enterLandscapeMode = useCallback(async () => {
+    if (!isTouchRef.current) return;
+    const el = stageRootRef.current ?? document.documentElement;
+    try {
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen unsupported or blocked (e.g. iOS Safari)
+    }
+    try {
+      const orientation = screen.orientation as
+        | (ScreenOrientation & { lock?: (mode: string) => Promise<void> })
+        | undefined;
+      await orientation?.lock?.("landscape");
+    } catch {
+      // Orientation lock unsupported (e.g. iOS Safari)
+    }
+  }, []);
+
+  const exitLandscapeMode = useCallback(() => {
+    setCssRotatedLandscape(false);
+    cssRotatedRef.current = false;
+    try {
+      const orientation = screen.orientation as
+        | (ScreenOrientation & { unlock?: () => void })
+        | undefined;
+      orientation?.unlock?.();
+    } catch {
+      // Ignore
+    }
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
+
   const startEkskursiya = useCallback(() => {
     void unlockBaseSound();
     void unlockHorrorAudio();
+    void enterLandscapeMode();
     playClick();
     stopAmbientDrone();
     simRef.current.px = SPAWN_POS.x;
@@ -1184,10 +1224,11 @@ export default function HouseFloorPlanPage() {
     setCurrentRoomName("Dahliz");
     setTourCam("first");
     setAppMode("tour");
-  }, []);
+  }, [enterLandscapeMode]);
 
   const startHorror = useCallback(() => {
     void unlockBaseSound();
+    void enterLandscapeMode();
     playClick();
     const scene = sceneRef.current;
     if (horrorRefsRef.current && scene) {
@@ -1301,7 +1342,7 @@ export default function HouseFloorPlanPage() {
         playAmbientDrone();
       }
     });
-  }, [soundEnabled]);
+  }, [soundEnabled, enterLandscapeMode]);
 
   const startOrbitMode = useCallback(() => {
     playClick();
@@ -1586,7 +1627,7 @@ export default function HouseFloorPlanPage() {
       if (!container) return;
       const w = container.clientWidth || 800;
       const h = container.clientHeight || 600;
-      const isMob = window.innerWidth < 768 || isTouchRef.current;
+      const isMob = Math.min(window.innerWidth, window.innerHeight) < 768 || isTouchRef.current;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMob ? 1.5 : 2));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -1633,7 +1674,7 @@ export default function HouseFloorPlanPage() {
           HOUSE_CENTER.z + Math.cos(s.orbitPreviewAngle) * radius
         );
         camera.lookAt(HOUSE_CENTER);
-      } else if (am === "tour" && (tc === "first" || tc === "third")) {
+      } else if (!isLandscapeBlockedRef.current && am === "tour" && (tc === "first" || tc === "third")) {
         // Movement axes from yaw
         const fx = -Math.sin(s.yaw);
         const fz = -Math.cos(s.yaw);
@@ -1750,7 +1791,7 @@ export default function HouseFloorPlanPage() {
             s.pz + rz * 0.14 + fz * 0.6
           );
         }
-      } else if (am === "horror") {
+      } else if (!isLandscapeBlockedRef.current && am === "horror") {
         const hs = horrorSimRef.current;
         const tSec = now * 0.001;
 
@@ -2387,7 +2428,7 @@ export default function HouseFloorPlanPage() {
             }
           }
         }
-      } else {
+      } else if (!isLandscapeBlockedRef.current) {
         // Orbit mode ("orbit" OR tourCam === "plan")
         if (camera.fov !== 45) {
           camera.fov = 45;
@@ -2450,16 +2491,21 @@ export default function HouseFloorPlanPage() {
     };
   }, [showToast]);
 
-  // Touch device & portrait detection + resize sync on fullscreen transition
+  // Touch device & portrait detection + resize sync on fullscreen / rotation transitions
   useEffect(() => {
     const checkViewport = () => {
       const touch =
         window.matchMedia("(pointer: coarse)").matches ||
         "ontouchstart" in window ||
         navigator.maxTouchPoints > 0;
+      const portrait = window.innerHeight > window.innerWidth && window.innerWidth < 920;
       isTouchRef.current = touch;
       setIsTouchDevice(touch);
-      setIsPortrait(window.innerHeight > window.innerWidth && window.innerWidth < 920);
+      setIsPortrait(portrait);
+      if (!portrait) {
+        setCssRotatedLandscape(false);
+        cssRotatedRef.current = false;
+      }
     };
     checkViewport();
     window.addEventListener("resize", checkViewport);
@@ -2470,12 +2516,23 @@ export default function HouseFloorPlanPage() {
     };
   }, []);
 
+  const isWalkthroughCam =
+    appMode === "horror" ||
+    (appMode === "tour" && (tourCam === "first" || tourCam === "third"));
+
+  const isCssRotated =
+    isWalkthroughCam && isTouchDevice && isPortrait && cssRotatedLandscape;
+  const isLandscapeBlocked =
+    isWalkthroughCam && isTouchDevice && isPortrait && !cssRotatedLandscape;
+
   useEffect(() => {
+    cssRotatedRef.current = isCssRotated;
+    isLandscapeBlockedRef.current = isLandscapeBlocked;
     const raf = requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"));
     });
     return () => cancelAnimationFrame(raf);
-  }, [appMode, tourCam]);
+  }, [appMode, tourCam, isCssRotated, isLandscapeBlocked]);
 
   // Sync global mute toggle with dedicated Horror Audio Engine
   useEffect(() => {
@@ -2526,7 +2583,7 @@ export default function HouseFloorPlanPage() {
         if (e.code === "KeyV" && !e.repeat) {
           cycleTourCamera();
         }
-      } else if (am === "horror") {
+      } else if (!isLandscapeBlockedRef.current && am === "horror") {
         if (e.code === "KeyE" && !e.repeat) {
           toggleFlashlight();
         }
@@ -2687,11 +2744,23 @@ export default function HouseFloorPlanPage() {
     };
   };
 
+  // Map touch client coordinates into CSS-rotated landscape space when fallback is active
+  const toLocalPoint = (clientX: number, clientY: number) => {
+    if (!cssRotatedRef.current) {
+      return { x: clientX, y: clientY };
+    }
+    return {
+      x: clientY,
+      y: window.innerWidth - clientX,
+    };
+  };
+
   // Virtual thumb joystick handlers (touch/pointer friendly with deadzone)
   const updateJoystick = (clientX: number, clientY: number) => {
     const maxR = 38;
-    const dx = clientX - joyOriginRef.current.x;
-    const dy = clientY - joyOriginRef.current.y;
+    const pt = toLocalPoint(clientX, clientY);
+    const dx = pt.x - joyOriginRef.current.x;
+    const dy = pt.y - joyOriginRef.current.y;
     const dist = Math.hypot(dx, dy);
     const clamped = Math.min(dist, maxR);
     const angle = Math.atan2(dy, dx);
@@ -2713,10 +2782,10 @@ export default function HouseFloorPlanPage() {
     e.currentTarget.setPointerCapture(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
     joyPointerIdRef.current = e.pointerId;
-    joyOriginRef.current = {
-      x: rect.left + rect.width / 2,
-      y: rect.top + rect.height / 2,
-    };
+    joyOriginRef.current = toLocalPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2
+    );
     updateJoystick(e.clientX, e.clientY);
   };
 
@@ -2739,19 +2808,21 @@ export default function HouseFloorPlanPage() {
     if (e.pointerType === "mouse") return;
     if (joyPointerIdRef.current === e.pointerId) return;
     if (simRef.current.lookTouchId !== null) return;
+    const pt = toLocalPoint(e.clientX, e.clientY);
     simRef.current.lookTouchId = e.pointerId;
-    simRef.current.lastTouchX = e.clientX;
-    simRef.current.lastTouchY = e.clientY;
+    simRef.current.lastTouchX = pt.x;
+    simRef.current.lastTouchY = pt.y;
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handleLookTouchMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse") return;
     if (simRef.current.lookTouchId !== e.pointerId) return;
-    const dx = e.clientX - simRef.current.lastTouchX;
-    const dy = e.clientY - simRef.current.lastTouchY;
-    simRef.current.lastTouchX = e.clientX;
-    simRef.current.lastTouchY = e.clientY;
+    const pt = toLocalPoint(e.clientX, e.clientY);
+    const dx = pt.x - simRef.current.lastTouchX;
+    const dy = pt.y - simRef.current.lastTouchY;
+    simRef.current.lastTouchX = pt.x;
+    simRef.current.lastTouchY = pt.y;
     simRef.current.yaw -= dx * 0.0052;
     simRef.current.pitch = Math.max(
       -1.22,
@@ -2777,10 +2848,6 @@ export default function HouseFloorPlanPage() {
     }
   };
 
-  const isWalkthroughCam =
-    appMode === "horror" ||
-    (appMode === "tour" && (tourCam === "first" || tourCam === "third"));
-
   const isHorrorActionReady =
     Boolean(horrorPrompt) &&
     horrorPrompt?.kind !== "gate_locked" &&
@@ -2788,6 +2855,7 @@ export default function HouseFloorPlanPage() {
 
   return (
     <div
+      ref={stageRootRef}
       className={
         isWalkthroughCam
           ? `fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden overscroll-none select-none ${
@@ -2795,7 +2863,20 @@ export default function HouseFloorPlanPage() {
             }`
           : "relative flex flex-1 flex-col overflow-hidden overscroll-none select-none bg-[#F4F1EA]"
       }
-      style={{ WebkitUserSelect: "none" }}
+      style={
+        isCssRotated
+          ? {
+              position: "fixed",
+              top: 0,
+              left: "100vw",
+              width: "100dvh",
+              height: "100vw",
+              transformOrigin: "top left",
+              transform: "rotate(90deg)",
+              WebkitUserSelect: "none",
+            }
+          : { WebkitUserSelect: "none" }
+      }
     >
       {/* Orbit Mode Top Bar */}
       {appMode === "orbit" && (
@@ -2970,33 +3051,59 @@ export default function HouseFloorPlanPage() {
           />
         )}
 
-        {/* Portrait Mobile Landscape Tip */}
-        {isWalkthroughCam &&
-          isTouchDevice &&
-          isPortrait &&
-          !landscapeTipDismissed &&
-          !horrorVictory &&
-          !horrorGameOver && (
-            <div
-              className="absolute left-1/2 z-20 flex w-[92vw] max-w-md -translate-x-1/2 items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-[11px] font-medium text-white shadow-lg backdrop-blur-md"
-              style={{ top: "max(3.6rem, calc(env(safe-area-inset-top) + 3.1rem))" }}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Smartphone className="h-3.5 w-3.5 shrink-0 rotate-90 text-[#FF7A18]" />
-                <span className="truncate">
-                  Yana qulayroq o‘ynash uchun telefonni yonbosh (landscape) qilib ko‘ring.
-                </span>
-              </div>
+        {/* Landscape Enforcement Overlay on Mobile Portrait (pauses game until horizontal) */}
+        {isLandscapeBlocked && !horrorVictory && !horrorGameOver && (
+          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#09090B]/95 p-6 text-center text-white backdrop-blur-md">
+            <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-[#FF7A18]/40 bg-[#FF7A18]/15 text-[#FF7A18] shadow-lg">
+              <Smartphone className="h-10 w-10 -rotate-90 animate-pulse" />
+            </div>
+            <h2 className="mt-5 font-[family-name:var(--font-fredoka)] text-2xl font-bold text-white">
+              Telefonni yonbosh buring
+            </h2>
+            <p className="mt-2 max-w-xs text-sm text-zinc-300">
+              Bu 3D o‘yin faqat gorizontal (landscape) holatda o‘ynaladi. Telefoningizni yonbosh qiling yoki pastdagi tugmani bosing.
+            </p>
+            <div className="mt-6 flex w-full max-w-xs flex-col gap-2.5">
               <button
                 type="button"
-                aria-label="Yopish"
-                onClick={() => setLandscapeTipDismissed(true)}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+                onClick={() => {
+                  playClick();
+                  void enterLandscapeMode();
+                }}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FF7A18] px-4 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-[#FF7A18]/30 active:scale-95 cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" />
+                <RotateCw className="h-4 w-4" />
+                <span>Gorizontal rejimga o‘tish</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setCssRotatedLandscape(true);
+                }}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-200 hover:bg-zinc-800 active:scale-95 cursor-pointer"
+              >
+                <Smartphone className="h-4 w-4 rotate-90 text-amber-400" />
+                <span>Avtomatik 90° burib o‘ynash</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  stopAmbientDrone();
+                  exitLandscapeMode();
+                  playClick();
+                  setAppMode("selector");
+                }}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-zinc-800 bg-transparent px-4 py-2 text-xs font-bold text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Chiqish</span>
               </button>
             </div>
-          )}
+          </div>
+        )}
 
         {/* === 1. START MODE SELECTOR OVERLAY === */}
         {appMode === "selector" && (
@@ -3151,6 +3258,7 @@ export default function HouseFloorPlanPage() {
                 type="button"
                 onClick={() => {
                   stopAmbientDrone();
+                  exitLandscapeMode();
                   if (document.pointerLockElement) {
                     document.exitPointerLock?.();
                   }
@@ -3512,6 +3620,7 @@ export default function HouseFloorPlanPage() {
                     <button
                       type="button"
                       onClick={() => {
+                        exitLandscapeMode();
                         playClick();
                         setAppMode("selector");
                       }}
@@ -3554,6 +3663,7 @@ export default function HouseFloorPlanPage() {
                     <button
                       type="button"
                       onClick={() => {
+                        exitLandscapeMode();
                         playClick();
                         setAppMode("selector");
                       }}
@@ -3582,6 +3692,7 @@ export default function HouseFloorPlanPage() {
               <button
                 type="button"
                 onClick={() => {
+                  exitLandscapeMode();
                   if (document.pointerLockElement) {
                     document.exitPointerLock?.();
                   }
@@ -3625,8 +3736,13 @@ export default function HouseFloorPlanPage() {
                     key={id}
                     type="button"
                     onClick={() => {
-                      if (id === "plan" && document.pointerLockElement) {
-                        document.exitPointerLock?.();
+                      if (id === "plan") {
+                        exitLandscapeMode();
+                        if (document.pointerLockElement) {
+                          document.exitPointerLock?.();
+                        }
+                      } else {
+                        void enterLandscapeMode();
                       }
                       playClick();
                       setTourCam(id);
