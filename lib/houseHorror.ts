@@ -4,7 +4,7 @@ import * as THREE from "three";
 // PHASE 2 MONSTER ACTIVE (`MONSTER_ENABLED = true`)
 // ============================================================================
 export const MONSTER_ENABLED = true;
-export const DEFAULT_GRACE_PERIOD_SECONDS = 20;
+export const DEFAULT_GRACE_PERIOD_SECONDS = 28;
 
 export type MonsterState =
   | "waiting"

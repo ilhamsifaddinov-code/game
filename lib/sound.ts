@@ -641,3 +641,33 @@ export function stopAmbientHum() {
   }
   humNodes = null;
 }
+
+// CPS / Tap Speed Test SFX
+export function playTapPop(tapCount: number) {
+  const pitch = Math.min(1180, 420 + tapCount * 9);
+  playTone(pitch, 0.042, "triangle", 0.055, 0);
+}
+
+export function playCpsFinish(isRecord: boolean) {
+  if (isRecord) {
+    playWin();
+  } else {
+    playTone(523.25, 0.1, "triangle", 0.08, 0);
+    playTone(659.25, 0.12, "triangle", 0.08, 0.07);
+    playTone(783.99, 0.18, "sine", 0.09, 0.14);
+  }
+}
+
+// Maze game SFX
+let lastMazeBumpAt = 0;
+
+export function playMazeStep() {
+  playTone(640, 0.026, "sine", 0.032, 0);
+}
+
+export function playMazeBump() {
+  const now = performance.now();
+  if (now - lastMazeBumpAt < 160) return;
+  lastMazeBumpAt = now;
+  playTone(135, 0.055, "triangle", 0.055, 0);
+}

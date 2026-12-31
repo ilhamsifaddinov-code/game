@@ -212,6 +212,112 @@ export interface Dictionary {
       title: string;
       shortDesc: string;
     };
+    cps: {
+      title: string;
+      shortDesc: string;
+      intro: string;
+      rules: string;
+      modeLabel: string;
+      idleTitle: string;
+      idleHint: string;
+      runningHint: string;
+      tapsLabel: string;
+      timeLeftLabel: string;
+      cpsUnit: string;
+      totalTapsLabel: string;
+      cpsLabel: string;
+      bestCpsLabel: string;
+      newRecord: string;
+      rankTurtle: string;
+      rankGood: string;
+      rankFast: string;
+      rankCyber: string;
+      playAgain: string;
+      spaceHint: string;
+      shareTemplate: (modeSec: number, taps: number, cps: string) => string;
+    };
+    bigger: {
+      title: string;
+      shortDesc: string;
+      intro: string;
+      rules: string;
+      roundLabel: (idx: number, total: number) => string;
+      step1Prompt: string;
+      step1HeightTag: string;
+      step1LengthTag: string;
+      step2Prompt: (name: string) => string;
+      guessScaleLabel: (scale: string) => string;
+      readyBtn: string;
+      yoursGhostLabel: string;
+      realLabel: string;
+      compareLine: (
+        bigName: string,
+        bigVal: string,
+        smallName: string,
+        smallVal: string,
+        ratio: string
+      ) => string;
+      diffRatioLabel: string;
+      wrongPickPenalty: string;
+      pointsLabel: string;
+      accuracyLabel: string;
+      feedbackAwesome: string;
+      feedbackClose: string;
+      feedbackOff: string;
+      nextBtn: string;
+      finishBtn: string;
+      summaryTitle: string;
+      totalScoreLabel: string;
+      avgAccuracyLabel: string;
+      bestScoreLabel: string;
+      newRecord: string;
+      playAgain: string;
+      shareTemplate: (score: number, avgAcc: number) => string;
+      items: {
+        burj_khalifa: string;
+        shanghai_tower: string;
+        empire_state: string;
+        tashkent_tower: string;
+        eiffel_tower: string;
+        giza_pyramid: string;
+        big_ben: string;
+        statue_liberty: string;
+        pisa_tower: string;
+        registon: string;
+        panel_house: string;
+        giraffe: string;
+        elephant: string;
+        human: string;
+        titanic: string;
+        football_field: string;
+        boeing_747: string;
+        blue_whale: string;
+        school_bus: string;
+        shark: string;
+      };
+    };
+    maze: {
+      title: string;
+      shortDesc: string;
+      intro: string;
+      rules: string;
+      diffEasy: string;
+      diffMedium: string;
+      diffHard: string;
+      fogLabel: string;
+      newMazeBtn: string;
+      hintBtn: string;
+      timeLabel: string;
+      movesLabel: string;
+      bestLabel: string;
+      startTag: string;
+      finishTag: string;
+      winTitle: string;
+      winSubtitle: string;
+      newRecord: string;
+      controlsHint: string;
+      shareTemplate: (diffLabel: string, timeStr: string, moves: number) => string;
+    };
   };
 }
 
@@ -455,6 +561,116 @@ export const dictionaries: Record<Lang, Dictionary> = {
         title: "3D Mening Uyim",
         shortDesc: "10 xonali real uy bo‘ylab 1-shaxs va 3-shaxsda sayohat.",
       },
+      cps: {
+        title: "Necha marta bosasan?",
+        shortDesc: "5 soniyada barmog‘ingiz nechta bosishga ulguradi?",
+        intro:
+          "Tanlangan vaqt ichida iloji boricha tezroq bosing va barmoq tezligingizni (CPS) sinab ko‘ring!",
+        rules:
+          "Qoidalar: Rejimni tanlang (5s, 10s yoki 1s). Taymer birinchi bosish bilan avtomatik boshlanadi — ekran tugmasiga yoki SPACE tugmasiga tez-tez bosing!",
+        modeLabel: "Vaqt",
+        idleTitle: "Boshlash uchun bosing!",
+        idleHint: "Birinchi bosishingiz bilan taymer ishga tushadi",
+        runningHint: "To‘xtamang — tezroq bosing!",
+        tapsLabel: "Bosishlar",
+        timeLeftLabel: "Qolgan vaqt",
+        cpsUnit: "bosish/s",
+        totalTapsLabel: "Jami bosish",
+        cpsLabel: "Tezlik (CPS)",
+        bestCpsLabel: "Eng yaxshi",
+        newRecord: "Yangi rekord!",
+        rankTurtle: "Toshbaqa — uyg‘oning!",
+        rankGood: "Yaxshi, oddiy tezlik.",
+        rankFast: "Tezkor barmoqlar!",
+        rankCyber: "Kiber-qo‘l! Rekord daraja!",
+        playAgain: "Qayta o‘ynash",
+        spaceHint: "Barmoq bilan bosing yoki SPACE tugmasini tez-tez bosing",
+        shareTemplate: (modeSec, taps, cps) =>
+          `just. 🚀 Necha marta bosasan? (${modeSec}s) o‘yinida ${taps} marta bosib ${cps} bosish/s natija qayd etdim!`,
+      },
+      bigger: {
+        title: "Qaysi biri katta?",
+        shortDesc: "Siluetlarni ko‘z bilan o‘lchab, haqiqiy hajmini toping!",
+        intro:
+          "5 bosqichda mashhur inshootlar, hayvonlar va texnikalarning haqiqiy o‘lcham nisbatini toping!",
+        rules:
+          "Qoidalar: 1) Avval kattasini tanlang; 2) Slayder bilan siluetni haqiqiy hajmgacha cho‘zing; 3) 'Tayyor!' tugmasini bosing.",
+        roundLabel: (idx, total) => `Juftlik ${idx} / ${total}`,
+        step1Prompt: "Qaysi biri kattaroq? Avval kattasini tanlang!",
+        step1HeightTag: "Balandlik",
+        step1LengthTag: "Uzunlik",
+        step2Prompt: (name) => `${name} haqiqatda qanchalik katta?`,
+        guessScaleLabel: (scale) => `Taxmin: ${scale}×`,
+        readyBtn: "Tayyor!",
+        yoursGhostLabel: "Sizniki",
+        realLabel: "Haqiqiy",
+        compareLine: (bigName, bigVal, smallName, smallVal, ratio) =>
+          `${bigName}: ${bigVal} vs ${smallName}: ${smallVal} — ${ratio}× kattaroq!`,
+        diffRatioLabel: "Farqingiz",
+        wrongPickPenalty: "Tanlov xatosi (-25 ball)",
+        pointsLabel: "Ball",
+        accuracyLabel: "Aniqlik",
+        feedbackAwesome: "Ajoyib ko‘z!",
+        feedbackClose: "Juda yaqin!",
+        feedbackOff: "Ozgina adashdingiz!",
+        nextBtn: "Keyingisi",
+        finishBtn: "Natijani ko‘rish",
+        summaryTitle: "5 ta taqqoslash natijasi",
+        totalScoreLabel: "Umumiy ball",
+        avgAccuracyLabel: "O‘rtacha aniqlik",
+        bestScoreLabel: "Eng yaxshi ball",
+        newRecord: "Yangi rekord!",
+        playAgain: "Qayta o‘ynash",
+        shareTemplate: (score, avgAcc) =>
+          `just. 📏 Qaysi biri katta? o‘yinida ${score}/500 ball (${avgAcc}% aniqlik) to‘pladim!`,
+        items: {
+          burj_khalifa: "Burj Khalifa",
+          shanghai_tower: "Shanghai Tower",
+          empire_state: "Empire State Building",
+          tashkent_tower: "Toshkent Teleminorasi",
+          eiffel_tower: "Eyfel minorasi",
+          giza_pyramid: "Giza piramidasi",
+          big_ben: "Big Ben",
+          statue_liberty: "Ozodlik haykali",
+          pisa_tower: "Piza minorasi",
+          registon: "Registon peshtoqi",
+          panel_house: "9 qavatli uy",
+          giraffe: "Zirafa",
+          elephant: "Fil",
+          human: "Odam",
+          titanic: "Titanik",
+          football_field: "Futbol maydoni",
+          boeing_747: "Boing 747",
+          blue_whale: "Ko‘k kit",
+          school_bus: "Maktab avtobusi",
+          shark: "Akula",
+        },
+      },
+      maze: {
+        title: "Labirint",
+        shortDesc: "Har safar yangi murakkab labirintdan chiqish yo‘lini toping.",
+        intro:
+          "Har safar nol dan yaratiladigan murakkab labirintdan eng tez va kam qadamda chiqib keting!",
+        rules:
+          "Qoidalar: Strelkalar/WASD, yo‘lak bo‘ylab surish yoki pastdagi tugmalar bilan yuring. Qiyin rejim (25×25) odatiy yoqilgan; adashsangiz 💡 Yordam yo‘l ko‘rsatadi.",
+        diffEasy: "Oson",
+        diffMedium: "O‘rta",
+        diffHard: "Qiyin",
+        fogLabel: "Tuman",
+        newMazeBtn: "Yangi labirint",
+        hintBtn: "Yordam",
+        timeLabel: "Vaqt",
+        movesLabel: "Qadam",
+        bestLabel: "Rekord",
+        startTag: "START",
+        finishTag: "FINISH",
+        winTitle: "Labirintdan chiqdingiz!",
+        winSubtitle: "Ajoyib orientatsiya va tezkor fikrlash!",
+        newRecord: "Yangi rekord!",
+        controlsHint: "WASD / Strelkalar yoki yo‘lak bo‘ylab barmoq bilan suring",
+        shareTemplate: (diffLabel, timeStr, moves) =>
+          `just. 🌀 Labirint (${diffLabel}) o‘yinidan ${timeStr} vaqt va ${moves} qadamda chiqdim!`,
+      },
     },
   },
   kaa: {
@@ -695,6 +911,116 @@ export const dictionaries: Record<Lang, Dictionary> = {
       house: {
         title: "3D Meniń Úyim",
         shortDesc: "10 bólmeli real úy boylap 1-shaxs hám 3-shaxsta sayaxat.",
+      },
+      cps: {
+        title: "Neshe márte basasań?",
+        shortDesc: "5 sekundta barmaǵıńız neshe basıwǵa úlgeredi?",
+        intro:
+          "Tańlanǵan waqıt ishinde múmkin bolǵanınsha tezirek basıń hám barmaq tezligińizdi (CPS) sınap kóriń!",
+        rules:
+          "Qaǵıydalar: Rejimdi tańlań (5s, 10s yamasa 1s). Taymer birinshi basıw menen avtomat baslanadı — ekran túymesine yamasa SPACE túymesine tez-tez basıń!",
+        modeLabel: "Waqıt",
+        idleTitle: "Baslaw ushın basıń!",
+        idleHint: "Birinshi basıwıńız benen taymer iske túsedi",
+        runningHint: "Toqtamań — tezirek basıń!",
+        tapsLabel: "Basıwlar",
+        timeLeftLabel: "Qalǵan waqıt",
+        cpsUnit: "basıw/s",
+        totalTapsLabel: "Jámi basıw",
+        cpsLabel: "Tezlik (CPS)",
+        bestCpsLabel: "Eń jaqsı",
+        newRecord: "Jańa rekord!",
+        rankTurtle: "Tasbaqa — oyanıń!",
+        rankGood: "Jaqsı, ápiwayı tezlik.",
+        rankFast: "Tezkor barmaqlar!",
+        rankCyber: "Kiber-qol! Rekord dáreje!",
+        playAgain: "Qayta oynaw",
+        spaceHint: "Barmaq penen basıń yamasa SPACE túymesin tez-tez basıń",
+        shareTemplate: (modeSec, taps, cps) =>
+          `just. 🚀 Neshe márte basasań? (${modeSec}s) oyınında ${taps} márte basıp ${cps} basıw/s nátiyje kórsettim!`,
+      },
+      bigger: {
+        title: "Qaysısı úlken?",
+        shortDesc: "Siluetlerdi kóz benen ólshep, haqıyqıy kólemin tabıń!",
+        intro:
+          "5 basqıshta belgili imaratlar, haywanlar hám texnikalardıń haqıyqıy ólshem qatnasın tabıń!",
+        rules:
+          "Qaǵıydalar: 1) Dáslep úlkenin tańlań; 2) Slayder menen siluetti haqıyqıy kólemge shekem úlkeytiń; 3) 'Tayar!' túymesin basıń.",
+        roundLabel: (idx, total) => `Jup ${idx} / ${total}`,
+        step1Prompt: "Qaysısı úlkenirek? Dáslep úlkenin tańlań!",
+        step1HeightTag: "Biyiklik",
+        step1LengthTag: "Uzınlıq",
+        step2Prompt: (name) => `${name} haqıyqatta qanshelli úlken?`,
+        guessScaleLabel: (scale) => `Boljam: ${scale}×`,
+        readyBtn: "Tayar!",
+        yoursGhostLabel: "Sizdiki",
+        realLabel: "Haqıyqıy",
+        compareLine: (bigName, bigVal, smallName, smallVal, ratio) =>
+          `${bigName}: ${bigVal} vs ${smallName}: ${smallVal} — ${ratio}× úlkenirek!`,
+        diffRatioLabel: "Ayırmashılıq",
+        wrongPickPenalty: "Tańlaw qátesi (-25 ball)",
+        pointsLabel: "Ball",
+        accuracyLabel: "Anıqlıq",
+        feedbackAwesome: "Ájayıp kóz!",
+        feedbackClose: "Júdá jaqın!",
+        feedbackOff: "Azmaz adastıńız!",
+        nextBtn: "Keyingisi",
+        finishBtn: "Nátiyjeni kóriw",
+        summaryTitle: "5 salıstırıw nátiyjesi",
+        totalScoreLabel: "Ulıwma ball",
+        avgAccuracyLabel: "Ortasha anıqlıq",
+        bestScoreLabel: "Eń jaqsı ball",
+        newRecord: "Jańa rekord!",
+        playAgain: "Qayta oynaw",
+        shareTemplate: (score, avgAcc) =>
+          `just. 📏 Qaysısı úlken? oyınında ${score}/500 ball (${avgAcc}% anıqlıq) jıynadım!`,
+        items: {
+          burj_khalifa: "Burj Khalifa",
+          shanghai_tower: "Shanghai Tower",
+          empire_state: "Empire State Building",
+          tashkent_tower: "Tashkent Teleminarası",
+          eiffel_tower: "Eyfel minarası",
+          giza_pyramid: "Giza piramidası",
+          big_ben: "Big Ben",
+          statue_liberty: "Azatlıq háykeli",
+          pisa_tower: "Piza minarası",
+          registon: "Registon peshtag‘ı",
+          panel_house: "9 qabatlı úy",
+          giraffe: "Jirafa",
+          elephant: "Pil",
+          human: "Adam",
+          titanic: "Titanik",
+          football_field: "Futbol maydanı",
+          boeing_747: "Boing 747",
+          blue_whale: "Kók kit",
+          school_bus: "Mektep avtobusı",
+          shark: "Akula",
+        },
+      },
+      maze: {
+        title: "Labirint",
+        shortDesc: "Hár sapar jańa qıyın labirintten shıǵıw jolın tabıń.",
+        intro:
+          "Hár sapar nolden jaratılatuǵın qıyın labirintten eń tez hám az qádemde shıǵıp ketiń!",
+        rules:
+          "Qaǵıydalar: Strelkalar/WASD, jolak boylap súriw yamasa tómendegi túymeler menen júriń. Qıyın rejim (25×25) ádetiy qosılǵan; adassańız 💡 Járdem jol kórsetedi.",
+        diffEasy: "Ańsat",
+        diffMedium: "Orta",
+        diffHard: "Qıyın",
+        fogLabel: "Tuman",
+        newMazeBtn: "Jańa labirint",
+        hintBtn: "Járdem",
+        timeLabel: "Waqıt",
+        movesLabel: "Qádem",
+        bestLabel: "Rekord",
+        startTag: "START",
+        finishTag: "FINISH",
+        winTitle: "Labirintten shıqtıńız!",
+        winSubtitle: "Ájayıp baǵdar hám tez oylaw!",
+        newRecord: "Jańa rekord!",
+        controlsHint: "WASD / Strelkalar yamasa jolak boylap barmaq penen súriń",
+        shareTemplate: (diffLabel, timeStr, moves) =>
+          `just. 🌀 Labirint (${diffLabel}) oyınınan ${timeStr} waqıt hám ${moves} qádemde shıqtım!`,
       },
     },
   },

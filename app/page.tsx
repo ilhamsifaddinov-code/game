@@ -424,6 +424,190 @@ export default function HomePage() {
             </div>
           </div>
         </Link>
+
+        {/* Card 9: Necha marta bosasan? (CPS Rocket SVG Banner) */}
+        <Link
+          href="/games/cps"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#FFF9F4] via-white to-[#FFF3E8] flex flex-col items-center justify-center border-b border-[#ECE7DF] p-4">
+            <svg
+              viewBox="0 0 180 100"
+              className="h-24 w-44 transition-transform duration-300 group-hover:translate-x-1"
+              aria-hidden="true"
+            >
+              {/* Track bar */}
+              <rect x="18" y="68" width="144" height="10" rx="5" fill="#F3EDE4" />
+              <rect x="18" y="68" width="96" height="10" rx="5" fill="#FF7A18" />
+              {/* Speed lines */}
+              <line x1="22" y1="36" x2="54" y2="36" stroke="#FDBA74" strokeWidth="3" strokeLinecap="round" />
+              <line x1="14" y1="46" x2="46" y2="46" stroke="#FF7A18" strokeOpacity="0.65" strokeWidth="3" strokeLinecap="round" />
+              <line x1="28" y1="56" x2="52" y2="56" stroke="#FDBA74" strokeWidth="2.5" strokeLinecap="round" />
+              {/* Tiny puff sparks */}
+              <circle cx="58" cy="46" r="4" fill="#FDBA74" />
+              <circle cx="48" cy="41" r="2.5" fill="#FF7A18" opacity="0.6" />
+              {/* Sleek Rocket facing right */}
+              <g transform="translate(96, 26)">
+                {/* Flame */}
+                <path d="M-12 20 L-24 16 L-18 20 L-24 24 Z" fill="#F59E0B" />
+                {/* Body */}
+                <path
+                  d="M-6 12 C8 12, 24 14, 34 20 C24 26, 8 28, -6 28 L-10 24 L-10 16 Z"
+                  fill="#FF7A18"
+                  stroke="#18181B"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                {/* Nose */}
+                <path d="M22 15.5 C27 17, 31 18.5, 34 20 C31 21.5, 27 23, 22 24.5 Z" fill="#18181B" />
+                {/* Fins */}
+                <path d="M-8 14 L-14 6 L0 12 Z" fill="#EA6A0B" stroke="#18181B" strokeWidth="1.8" strokeLinejoin="round" />
+                <path d="M-8 26 L-14 34 L0 28 Z" fill="#EA6A0B" stroke="#18181B" strokeWidth="1.8" strokeLinejoin="round" />
+                {/* Window */}
+                <circle cx="10" cy="20" r="4.2" fill="#E0F2FE" stroke="#18181B" strokeWidth="1.8" />
+              </g>
+            </svg>
+            <span className="mt-1 font-[family-name:var(--font-fredoka)] text-base font-extrabold tracking-tight text-[#EA6A0B]">
+              CPS TEST
+            </span>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.cps.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.cps.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        {/* Card 10: Qaysi biri katta? (2 Contrasting Black Tower Silhouettes Banner) */}
+        <Link
+          href="/games/bigger"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#FAF8F5] via-white to-[#FFF3E8] flex flex-col items-center justify-end border-b border-[#ECE7DF] px-4 pt-4 pb-3">
+            <span className="absolute top-3 left-3 rounded-full bg-[#18181B] px-2.5 py-0.5 font-[family-name:var(--font-fredoka)] text-[11px] font-bold text-white">
+              ? ×
+            </span>
+            <svg
+              viewBox="0 0 170 98"
+              className="h-24 w-40 transition-transform duration-300 group-hover:scale-105"
+              aria-hidden="true"
+            >
+              {/* Baseline */}
+              <line x1="12" y1="88" x2="158" y2="88" stroke="#ECE7DF" strokeWidth="3" strokeLinecap="round" />
+              {/* Left Giant Silhouette (Burj-style) */}
+              <path
+                d="M52 6 L54 6 L55 24 L57 24 L58 42 L61 42 L62 60 L66 60 L68 76 L72 76 L75 88 L31 88 L34 76 L38 76 L40 60 L44 60 L45 42 L48 42 L49 24 L51 24 Z"
+                fill="#18181B"
+              />
+              {/* Right Smaller Tower + Mandarin Dashed Ghost Comparison */}
+              <path
+                d="M114 44 L116 44 L117 55 C119 68, 124 78, 134 88 L125 88 C122 82, 119 80, 115 80 C111 80, 108 82, 105 88 L96 88 C106 78, 111 68, 113 55 Z"
+                fill="#18181B"
+              />
+              {/* Mandarin dashed outline ghost behind smaller tower */}
+              <path
+                d="M115 16 L117 16 L119 36 C122 55, 128 71, 142 88 L88 88 C102 71, 108 55, 111 36 L113 16 Z"
+                fill="rgba(255,122,24,0.12)"
+                stroke="#FF7A18"
+                strokeWidth="2"
+                strokeDasharray="4 3"
+              />
+            </svg>
+            <span className="mt-1 font-[family-name:var(--font-fredoka)] text-sm font-bold text-[#18181B]">
+              {t.games.bigger.title}
+            </span>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.bigger.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.bigger.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        {/* Card 11: Labirint (Minimal Charcoal + Mandarin Maze SVG Banner) */}
+        <Link
+          href="/games/maze"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#FAF8F5] via-white to-[#FFF3E8] flex items-center justify-center border-b border-[#ECE7DF] p-4">
+            <svg
+              viewBox="0 0 120 120"
+              className="h-28 w-28 transition-transform duration-300 group-hover:scale-105"
+              aria-hidden="true"
+            >
+              <rect
+                x="10"
+                y="10"
+                width="100"
+                height="100"
+                rx="10"
+                fill="#FFFFFF"
+                stroke="#18181B"
+                strokeWidth="4"
+              />
+              {/* Soft mandarin path */}
+              <path
+                d="M22 22 H46 V46 H70 V70 H98"
+                fill="none"
+                stroke="rgba(255, 122, 24, 0.35)"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Maze inner walls */}
+              <path
+                d="M34 10 V34 M10 58 H34 V82 M58 10 V34 H82 M82 34 V58 H58 M34 82 H58 V110 M82 82 H110 M58 58 H34"
+                fill="none"
+                stroke="#18181B"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Start green dot, Player orb & Finish dot */}
+              <circle cx="22" cy="22" r="5" fill="#16A34A" />
+              <circle cx="70" cy="46" r="5.5" fill="#FF7A18" />
+              <circle cx="98" cy="70" r="5" fill="#EA6A0B" stroke="#18181B" strokeWidth="1.5" />
+            </svg>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.maze.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.maze.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
       </div>
 
       {/* Minimal footer */}

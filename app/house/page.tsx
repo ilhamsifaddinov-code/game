@@ -841,7 +841,7 @@ export default function HouseFloorPlanPage() {
     timeSec: number;
   } | null>(null);
   const [horrorGameOver, setHorrorGameOver] = useState(false);
-  const [horrorStatusLabel, setHorrorStatusLabel] = useState("Xavfsiz: 20s");
+  const [horrorStatusLabel, setHorrorStatusLabel] = useState("Xavfsiz: 28s");
   const [jumpscareActive, setJumpscareActive] = useState(false);
   const [strobeFlash, setStrobeFlash] = useState(false);
   const [monsterDangerPulse, setMonsterDangerPulse] = useState(0);
@@ -1047,10 +1047,10 @@ export default function HouseFloorPlanPage() {
         : "Barcha 3 ta kalit topildi! Endi Dahlizdagi asosiy darvozaga boring!";
     const tip = getRoomEscapeTip(simRef.current.lastRoomId);
 
-    hs.hintCooldown = 18;
+    hs.hintCooldown = 12;
     hs.hintDisplayTimer = 7;
-    hs.lastHintCooldownRounded = 18;
-    setHintCooldown(18);
+    hs.lastHintCooldownRounded = 12;
+    setHintCooldown(12);
     setActiveHintCard({ riddle, tip });
   }, []);
 
@@ -1147,7 +1147,7 @@ export default function HouseFloorPlanPage() {
         hs.watchedHide =
           hs.monsterSpawned &&
           hs.foodDistractionTimer <= 0 &&
-          hs.elapsedSec - hs.lastSeenUnhiddenAt <= 2.5;
+          hs.elapsedSec - hs.lastSeenUnhiddenAt <= 1.8;
         s.yaw = spot.peekBaseYaw;
         s.pitch = spot.peekBasePitch;
         setHidingStyle(spot.slatStyle);
@@ -1161,7 +1161,7 @@ export default function HouseFloorPlanPage() {
     if (Math.hypot(s.px - STOVE_INTERACT_POS.x, s.pz - STOVE_INTERACT_POS.z) < 1.75) {
       if (!hs.cookingActive && hs.foodCooldown <= 0) {
         hs.cookingActive = true;
-        hs.cookingTimer = 3.0;
+        hs.cookingTimer = 2.2;
         setCookingProgress(0);
         playCookingSizzle();
       }
@@ -1297,7 +1297,7 @@ export default function HouseFloorPlanPage() {
     hs.lastStatusBadge = "";
     hs.flashYaw = 0;
     hs.flashPitch = -0.03;
-    hs.blackoutNextTimer = 35 + Math.random() * 15;
+    hs.blackoutNextTimer = 50 + Math.random() * 20;
     hs.blackoutRemain = 0;
     hs.heartbeatTimer = 0.3;
     hs.monsterStepTimer = 0.4;
@@ -1331,7 +1331,7 @@ export default function HouseFloorPlanPage() {
     setJumpscareActive(false);
     setStrobeFlash(false);
     setMonsterDangerPulse(0);
-    setHorrorStatusLabel("Xavfsiz: 20s");
+    setHorrorStatusLabel("Xavfsiz: 28s");
     setAppMode("horror");
 
     // Unlock & resume Web Audio immediately on user click!
@@ -1802,8 +1802,8 @@ export default function HouseFloorPlanPage() {
           } else {
             hs.blackoutNextTimer -= dt;
             if (hs.blackoutNextTimer <= 0) {
-              hs.blackoutRemain = 3.5;
-              hs.blackoutNextTimer = 35 + Math.random() * 15;
+              hs.blackoutRemain = 2.5;
+              hs.blackoutNextTimer = 50 + Math.random() * 20;
               playMonsterScream(0.62);
               showToast("Elektr uzildi!...");
             }
@@ -1908,13 +1908,13 @@ export default function HouseFloorPlanPage() {
 
           if (hs.cookingActive) {
             hs.cookingTimer -= dt;
-            const prog = Math.min(1, 1 - hs.cookingTimer / 3.0);
+            const prog = Math.min(1, 1 - hs.cookingTimer / 2.2);
             setCookingProgress(prog);
             if (hs.cookingTimer <= 0) {
               hs.cookingActive = false;
-              hs.foodDistractionTimer = 30;
-              hs.foodCooldown = 45;
-              hs.monster.foodDistractionTimer = 30;
+              hs.foodDistractionTimer = 38;
+              hs.foodCooldown = 30;
+              hs.monster.foodDistractionTimer = 38;
               if (hs.monster.graceRemaining <= 0) {
                 hs.monster.state = "distracted_by_food";
                 hs.subState = "eat";
@@ -1924,8 +1924,8 @@ export default function HouseFloorPlanPage() {
                 horrorRefsRef.current.foodPlate.visible = true;
               }
               setCookingProgress(null);
-              setFoodDistractionSec(30);
-              showToast("Ovqat tayyor! Maxluq chalg‘itiladi (30s)");
+              setFoodDistractionSec(38);
+              showToast("Ovqat tayyor! Maxluq chalg‘itiladi (38s)");
             }
           }
 
@@ -2072,7 +2072,7 @@ export default function HouseFloorPlanPage() {
 
             const canSee =
               !hs.isHidden &&
-              distToPlayer < 10.5 &&
+              distToPlayer < 8.5 &&
               hasClearLineOfSight(hs.mx, hs.mz, s.px, s.pz);
 
             if (canSee) {
@@ -2140,7 +2140,7 @@ export default function HouseFloorPlanPage() {
               hs.tiltTimer -= dt;
               if (hs.tiltTimer <= 0) {
                 hs.subState = "chase";
-                hs.chaseTimeout = 6.5;
+                hs.chaseTimeout = 4.8;
                 hs.patrolQueue = [];
               }
             } else if (hs.subState === "chase") {
@@ -2148,19 +2148,19 @@ export default function HouseFloorPlanPage() {
               if (hs.isHidden && !hs.watchedHide) {
                 hs.subState = "patrol";
                 hs.patrolQueue = [];
-              } else if (hs.isHidden && hs.watchedHide && distToPlayer < 2.2) {
+              } else if (hs.isHidden && hs.watchedHide && distToPlayer < 1.8) {
                 triggerJumpscare();
-              } else if (!hs.isHidden && distToPlayer < 1.05) {
+              } else if (!hs.isHidden && distToPlayer < 0.90) {
                 triggerJumpscare();
               } else if (canSee) {
-                hs.chaseTimeout = 6.5;
+                hs.chaseTimeout = 4.8;
                 hs.patrolQueue = [];
                 const dx = s.px - hs.mx;
                 const dz = s.pz - hs.mz;
                 const d = Math.max(0.001, Math.hypot(dx, dz));
                 const nextPos = resolvePlayerCollision(
-                  hs.mx + (dx / d) * 2.65 * dt,
-                  hs.mz + (dz / d) * 2.65 * dt,
+                  hs.mx + (dx / d) * 2.15 * dt,
+                  hs.mz + (dz / d) * 2.15 * dt,
                   0.24,
                   closedBoxes
                 );
@@ -2179,7 +2179,7 @@ export default function HouseFloorPlanPage() {
                     playerNode
                   );
                 }
-                moveMonsterAlongWaypoints(playerNode, 2.45);
+                moveMonsterAlongWaypoints(playerNode, 2.05);
                 if (hs.chaseTimeout <= 0) {
                   hs.subState = "patrol";
                   hs.patrolQueue = [];
@@ -2187,11 +2187,11 @@ export default function HouseFloorPlanPage() {
               }
             } else {
               animMode = "patrol";
-              if (hs.isHidden && hs.watchedHide && distToPlayer < 2.2) {
+              if (hs.isHidden && hs.watchedHide && distToPlayer < 1.8) {
                 triggerJumpscare();
               } else if (canSee) {
                 hs.subState = "tilt_stop";
-                hs.tiltTimer = 1.0;
+                hs.tiltTimer = 1.25;
                 playCreepyLaugh();
               } else {
                 if (hs.patrolQueue.length === 0) {
@@ -2206,7 +2206,7 @@ export default function HouseFloorPlanPage() {
                 }
                 moveMonsterAlongWaypoints(
                   hs.patrolQueue[hs.patrolQueue.length - 1]?.id ?? "daliz_south",
-                  1.75
+                  1.38
                 );
               }
             }
@@ -2291,7 +2291,7 @@ export default function HouseFloorPlanPage() {
                 (s.keys.has("ShiftLeft") ||
                   s.keys.has("ShiftRight") ||
                   Math.hypot(s.joyX, s.joyY) > 0.84);
-              const moveSpeed = hs.isCrouched ? 1.55 : isSprint ? 3.45 : 2.35;
+              const moveSpeed = hs.isCrouched ? 1.95 : isSprint ? 4.15 : 2.85;
               const prevX = s.px;
               const prevZ = s.pz;
 
@@ -3438,7 +3438,7 @@ export default function HouseFloorPlanPage() {
                         stroke="#F59E0B"
                         strokeWidth="3"
                         strokeDasharray="125.6"
-                        strokeDashoffset={125.6 * (1 - hintCooldown / 18)}
+                        strokeDashoffset={125.6 * (1 - hintCooldown / 12)}
                       />
                     )}
                   </svg>

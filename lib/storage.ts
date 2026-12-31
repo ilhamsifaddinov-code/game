@@ -1,4 +1,5 @@
 import type { Lang } from "./i18n";
+import type { MazeDifficulty } from "./mazeGen";
 
 const KEYS = {
   lang: "just_lang_v1",
@@ -12,6 +13,13 @@ const KEYS = {
   reactionBest: "just_reaction_best_v1",
   towerBest: "just_tower_best_v1",
   angleBest: "just_angle_best_v1",
+  cpsBest1: "just_cps_best_1_v1",
+  cpsBest5: "just_cps_best_5_v1",
+  cpsBest10: "just_cps_best_10_v1",
+  biggerBest: "just_bigger_best_v1",
+  mazeBestEasy: "just_maze_best_easy_v1",
+  mazeBestMedium: "just_maze_best_medium_v1",
+  mazeBestHard: "just_maze_best_hard_v1",
 };
 
 export function getSavedLang(): Lang {
@@ -348,6 +356,148 @@ export function saveBestAngleScore(score: number, avgError: number): boolean {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(KEYS.angleBest, JSON.stringify(next));
+    } catch {}
+  }
+  return isNewRecord;
+}
+
+// CPS / Tap Speed Test best records per mode
+export type CpsModeKey = 1 | 5 | 10;
+
+export interface CpsBestRecord {
+  bestCps: number;
+  bestTaps: number;
+  updatedAt: number;
+}
+
+function getCpsKey(mode: CpsModeKey): string {
+  if (mode === 1) return KEYS.cpsBest1;
+  if (mode === 10) return KEYS.cpsBest10;
+  return KEYS.cpsBest5;
+}
+
+export function getBestCpsScore(mode: CpsModeKey): CpsBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(getCpsKey(mode));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CpsBestRecord;
+    if (typeof parsed.bestCps === "number" && typeof parsed.bestTaps === "number") {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestCpsScore(
+  mode: CpsModeKey,
+  cps: number,
+  taps: number
+): boolean {
+  if (typeof window === "undefined") return false;
+  const current = getBestCpsScore(mode);
+  const isNewRecord =
+    !current ||
+    cps > current.bestCps ||
+    (cps === current.bestCps && taps > current.bestTaps);
+  if (isNewRecord) {
+    const next: CpsBestRecord = {
+      bestCps: cps,
+      bestTaps: taps,
+      updatedAt: Date.now(),
+    };
+    try {
+      window.localStorage.setItem(getCpsKey(mode), JSON.stringify(next));
+    } catch {}
+  }
+  return isNewRecord;
+}
+
+// Qaysi biri katta? visual silhouette scaling best records
+export interface BiggerBestRecord {
+  bestScore: number; // out of 500
+  bestAccuracy: number; // average %
+  updatedAt: number;
+}
+
+export function getBestBiggerScore(): BiggerBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.biggerBest);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BiggerBestRecord;
+    if (typeof parsed.bestScore === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestBiggerScore(
+  score: number,
+  avgAccuracy: number
+): boolean {
+  if (typeof window === "undefined") return false;
+  const current = getBestBiggerScore();
+  const isNewRecord = !current || score > current.bestScore;
+  const next: BiggerBestRecord = {
+    bestScore: Math.max(current?.bestScore ?? 0, score),
+    bestAccuracy: Math.max(current?.bestAccuracy ?? 0, avgAccuracy),
+    updatedAt: Date.now(),
+  };
+  try {
+    window.localStorage.setItem(KEYS.biggerBest, JSON.stringify(next));
+  } catch {}
+  return isNewRecord;
+}
+
+// Maze best records per difficulty (fastest time wins)
+export interface MazeBestRecord {
+  bestTimeMs: number;
+  bestMoves: number;
+  updatedAt: number;
+}
+
+function getMazeKey(diff: MazeDifficulty): string {
+  if (diff === "easy") return KEYS.mazeBestEasy;
+  if (diff === "medium") return KEYS.mazeBestMedium;
+  return KEYS.mazeBestHard;
+}
+
+export function getBestMazeScore(diff: MazeDifficulty): MazeBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(getMazeKey(diff));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as MazeBestRecord;
+    if (typeof parsed.bestTimeMs === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestMazeScore(
+  diff: MazeDifficulty,
+  timeMs: number,
+  moves: number
+): boolean {
+  if (typeof window === "undefined") return false;
+  const current = getBestMazeScore(diff);
+  const isNewRecord =
+    !current ||
+    timeMs < current.bestTimeMs ||
+    (timeMs === current.bestTimeMs && moves < current.bestMoves);
+  if (isNewRecord) {
+    const next: MazeBestRecord = {
+      bestTimeMs: timeMs,
+      bestMoves: moves,
+      updatedAt: Date.now(),
+    };
+    try {
+      window.localStorage.setItem(getMazeKey(diff), JSON.stringify(next));
     } catch {}
   }
   return isNewRecord;
