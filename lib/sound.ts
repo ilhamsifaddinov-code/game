@@ -15,19 +15,23 @@ export function setGlobalSoundEnabled(enabled: boolean) {
 
 function getContext(): AudioContext | null {
   if (typeof window === "undefined" || !soundEnabledCache) return null;
-  if (!audioCtx) {
-    const Ctx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
-    if (Ctx) {
-      audioCtx = new Ctx();
+  try {
+    if (!audioCtx) {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (Ctx) {
+        audioCtx = new Ctx();
+      }
     }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  } catch {
+    return null;
   }
-  if (audioCtx && audioCtx.state === "suspended") {
-    audioCtx.resume().catch(() => {});
-  }
-  return audioCtx;
 }
 
 export async function unlockBaseSound(): Promise<void> {
@@ -63,25 +67,29 @@ function playTone(
   volume = 0.08,
   delay = 0
 ) {
-  const ctx = getContext();
-  if (!ctx) return;
+  try {
+    const ctx = getContext();
+    if (!ctx) return;
 
-  const now = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
 
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume), now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
 
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  } catch {
+    // ignore blocked/suspended audio errors
+  }
 }
 
 export function playClick() {
@@ -670,4 +678,323 @@ export function playMazeBump() {
   if (now - lastMazeBumpAt < 160) return;
   lastMazeBumpAt = now;
   playTone(135, 0.055, "triangle", 0.055, 0);
+}
+
+// Zombi Qamal 3D Shooter SFX
+let lastHeliTickAt = 0;
+
+export function playZombieGunshot(isAlly = false) {
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const scale = isAlly ? 0.38 : 1.0;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(isAlly ? 240 : 280, now);
+  osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+  gain.gain.setValueAtTime(0.16 * scale, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.1);
+
+  const bufferSize = Math.floor(ctx.sampleRate * 0.06);
+  const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(1400, now);
+  const nGain = ctx.createGain();
+  nGain.gain.setValueAtTime(0.14 * scale, now);
+  src.connect(filter);
+  filter.connect(nGain);
+  nGain.connect(ctx.destination);
+  src.start(now);
+}
+
+export function playZombieReload() {
+  playTone(540, 0.045, "triangle", 0.065, 0);
+  playTone(820, 0.06, "triangle", 0.075, 0.14);
+}
+
+export function playGrenadeExplosion() {
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(125, now);
+  osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+  gain.gain.setValueAtTime(0.32, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.52);
+
+  const bufferSize = Math.floor(ctx.sampleRate * 0.48);
+  const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(650, now);
+  const nGain = ctx.createGain();
+  nGain.gain.setValueAtTime(0.28, now);
+  src.connect(filter);
+  filter.connect(nGain);
+  nGain.connect(ctx.destination);
+  src.start(now);
+}
+
+export function playZombieDefeat() {
+  playTone(170, 0.08, "triangle", 0.09, 0);
+  playTone(110, 0.1, "sine", 0.08, 0.04);
+}
+
+export function playPickupChime() {
+  playTone(660, 0.07, "sine", 0.08, 0);
+  playTone(990, 0.11, "triangle", 0.08, 0.05);
+}
+
+export function playSurvivorRescue() {
+  playTone(587.33, 0.09, "triangle", 0.09, 0);
+  playTone(880, 0.14, "sine", 0.09, 0.07);
+}
+
+export function playHeliRotorTick(proximity: number) {
+  if (proximity <= 0.05) return;
+  const now = performance.now();
+  if (now - lastHeliTickAt < 130) return;
+  lastHeliTickAt = now;
+  playTone(92, 0.055, "triangle", Math.min(0.06, 0.055 * proximity), 0);
+}
+
+// Zombi Ops: Antivirus FPS SFX
+export function playPistolShot() {
+  playTone(340, 0.075, "triangle", 0.12, 0);
+  playTone(150, 0.06, "sawtooth", 0.08, 0.015);
+}
+
+export function playC4Beep(urgent = false) {
+  playTone(urgent ? 1480 : 1120, urgent ? 0.07 : 0.09, "square", 0.08, 0);
+}
+
+export function playBossRoar() {
+  playTone(98, 0.35, "sawtooth", 0.16, 0);
+  playTone(72, 0.45, "triangle", 0.18, 0.08);
+}
+
+export function playAntivirusGrab() {
+  playTone(659.25, 0.09, "sine", 0.09, 0);
+  playTone(987.77, 0.12, "triangle", 0.09, 0.06);
+  playTone(1318.51, 0.2, "sine", 0.09, 0.12);
+}
+
+// Modern Warfare FPS tactile SFX
+export function playHitMarker(isKill = false) {
+  playTone(isKill ? 1560 : 1220, isKill ? 0.045 : 0.028, "triangle", isKill ? 0.085 : 0.055, 0);
+  if (isKill) {
+    playTone(1920, 0.05, "sine", 0.075, 0.022);
+  }
+}
+
+export function playRadioStatic() {
+  const ctx = getContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * 0.075);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    data[i] = (Math.random() * 2 - 1) * 0.35;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(2200, now);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.09, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  src.connect(bp);
+  bp.connect(g);
+  g.connect(ctx.destination);
+  src.start(now);
+  playTone(980, 0.03, "sine", 0.045, 0.02);
+}
+
+let lastTacticalPulseAt = 0;
+export function playTacticalPulse(intense = false) {
+  const now = performance.now();
+  const interval = intense ? 520 : 880;
+  if (now - lastTacticalPulseAt < interval) return;
+  lastTacticalPulseAt = now;
+  playTone(intense ? 68 : 54, 0.14, "sine", intense ? 0.07 : 0.045, 0);
+}
+
+export function playZombieFleshHit() {
+  playTone(135, 0.045, "triangle", 0.085, 0);
+  playTone(85, 0.06, "sine", 0.07, 0.015);
+}
+
+export function playDistantBoom() {
+  try {
+    const ctx = getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(72, now);
+    osc.frequency.exponentialRampToValueAtTime(26, now + 0.85);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 1.0);
+
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.65));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.4));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(240, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.12, now);
+    src.connect(lp);
+    lp.connect(ng);
+    ng.connect(ctx.destination);
+    src.start(now);
+  } catch {
+    // ignore
+  }
+}
+
+export function playDistantSiren() {
+  try {
+    const ctx = getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.linearRampToValueAtTime(510, now + 0.9);
+    osc.frequency.linearRampToValueAtTime(320, now + 1.9);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.032, now + 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 2.05);
+  } catch {
+    // ignore
+  }
+}
+
+let lastAirbaseHumAt = 0;
+export function playAirbaseHumTick() {
+  const now = performance.now();
+  if (now - lastAirbaseHumAt < 650) return;
+  lastAirbaseHumAt = now;
+  // Low turbine/generator thrum + occasional crisp distant radio chirp
+  playTone(58, 0.22, "sine", 0.032, 0);
+  if (Math.random() < 0.22) {
+    playTone(1180 + Math.random() * 240, 0.028, "triangle", 0.025, 0.08);
+  }
+}
+
+export function playSniperShot() {
+  try {
+    const ctx = getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.26);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+
+    const len = Math.max(1, Math.floor(ctx.sampleRate * 0.22));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.24));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1600, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.28, now);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(ctx.destination);
+    src.start(now);
+
+    playTone(740, 0.03, "triangle", 0.05, 0.24);
+    playTone(1040, 0.03, "triangle", 0.05, 0.32);
+  } catch {
+    // ignore
+  }
+}
+
+export function playElevatorDoorSlam() {
+  playTone(95, 0.22, "sawtooth", 0.22, 0);
+  playTone(58, 0.28, "sine", 0.24, 0.02);
+}
+
+export function playElevatorHumTick(floor: number) {
+  const f = 180 + floor * 12;
+  playTone(f, 0.06, "triangle", 0.045, 0);
+}
+
+export function playZombieDoorBang() {
+  playTone(72, 0.14, "sine", 0.16, 0);
+  playTone(115, 0.09, "triangle", 0.12, 0.04);
+}
+
+export function playGrappleLaunch() {
+  playTone(280, 0.14, "sawtooth", 0.16, 0);
+  playTone(620, 0.24, "sine", 0.11, 0.04);
+  playTone(1240, 0.07, "square", 0.12, 0.34);
+}
+
+let lastZiplineTickAt = 0;
+export function playZiplineLoopTick() {
+  const now = performance.now();
+  if (now - lastZiplineTickAt < 95) return;
+  lastZiplineTickAt = now;
+  playTone(680 + Math.random() * 140, 0.045, "triangle", 0.045, 0);
 }

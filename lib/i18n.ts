@@ -318,6 +318,118 @@ export interface Dictionary {
       controlsHint: string;
       shareTemplate: (diffLabel: string, timeStr: string, moves: number) => string;
     };
+    zombie: {
+      title: string;
+      shortDesc: string;
+      mission1: string;
+      mission2: string;
+      mission2Return: string;
+      hpLabel: string;
+      ammoLabel: string;
+      grenadeLabel: string;
+      killsLabel: string;
+      survivorsLabel: string;
+      bestLabel: string;
+      reloadingTag: string;
+      baseRefillToast: string;
+      crateRefillToast: string;
+      survivorFoundToast: (count: number) => string;
+      shootBtn: string;
+      grenadeBtn: string;
+      reloadBtn: string;
+      victoryTitle: string;
+      victorySubtitle: string;
+      gameOverTitle: string;
+      gameOverSubtitle: string;
+      newRecord: string;
+      playAgain: string;
+      timeLabel: string;
+      controlsHint: string;
+      shareTemplate: (timeStr: string, kills: number) => string;
+    };
+    zombieOps: {
+      title: string;
+      shortDesc: string;
+      briefingSlides: { tag: string; title: string; body: string }[];
+      skipBtn: string;
+      nextSlideBtn: string;
+      startMissionBtn: string;
+      ch1Title: string;
+      ch1Obj: string;
+      ch1ObjTowerLobby: string;
+      ch1ObjBriefing: string;
+      ch2Title: string;
+      ch2ObjBoss: string;
+      ch2ObjAntivirus: string;
+      ch2ObjC4: string;
+      ch2ObjEscape: string;
+      baseTransitionTitle: string;
+      baseTransitionBody: string;
+      baseContinueBtn: string;
+      weaponAr: string;
+      weaponPistol: string;
+      weaponSniper: string;
+      exitBtn: string;
+      elevatorPrompt: string;
+      ziplinePrompt: string;
+      hatchPrompt: string;
+      rooftopCounterLabel: string;
+      elevatorFloorLabel: string;
+      mapBtn: string;
+      mapTitle: string;
+      bossLabel: string;
+      c4TimerLabel: string;
+      grabAntivirusPrompt: string;
+      plantC4Prompt: string;
+      bossAliveHint: string;
+      landmarks: {
+        uy: string;
+        dokon: string;
+        maktab: string;
+        koprik: string;
+        tower: string;
+        shifoxona: string;
+        fabrika: string;
+        blokpost: string;
+        baza: string;
+      };
+      kapitanMarker: string;
+      adsLabel: string;
+      radioCallouts: {
+        start: string;
+        blockedTurnRight: string;
+        alleyTurnLeft: string;
+        maktab: string;
+        fabrika: string;
+        towerHorde: string;
+        elevator1: string;
+        elevator2: string;
+        grappleAttached: string;
+        rooftopClear: string;
+        descendNow: string;
+        shifoxona: string;
+        blokpost: string;
+        baza: string;
+      };
+      ch2Callouts: {
+        lobby: string;
+        server: string;
+        medical: string;
+        virology: string;
+        arena: string;
+        morgue: string;
+        vault: string;
+        escape: string;
+      };
+      victoryTitle: string;
+      victorySubtitle: string;
+      accuracyLabel: string;
+      gameOverTitle: string;
+      gameOverTimeout: string;
+      gameOverSlain: string;
+      playAgain: string;
+      shareTemplate: (timeStr: string, kills: number) => string;
+    };
   };
 }
 
@@ -671,6 +783,145 @@ export const dictionaries: Record<Lang, Dictionary> = {
         shareTemplate: (diffLabel, timeStr, moves) =>
           `just. 🌀 Labirint (${diffLabel}) o‘yinidan ${timeStr} vaqt va ${moves} qadamda chiqdim!`,
       },
+      zombie: {
+        title: "Zombi Qamal",
+        shortDesc: "3D shahardagi zombilarni yengib, harbiy bazaga yorib kiring va 3 fuqaroni qutqaring!",
+        mission1: "1-topshiriq: Harbiy Bazaga yetib boring!",
+        mission2: "2-topshiriq: 3 ta fuqaroni qutqaring!",
+        mission2Return: "Fuqarolarni bazadagi vertolyotga olib keling!",
+        hpLabel: "Jon",
+        ammoLabel: "O‘q",
+        grenadeLabel: "Granata",
+        killsLabel: "Zombi",
+        survivorsLabel: "Fuqaro",
+        bestLabel: "Rekord",
+        reloadingTag: "Qayta o‘qlanmoqda...",
+        baseRefillToast: "Harbiy Baza! Jon, o‘q va +2 granata to‘ldirildi!",
+        crateRefillToast: "Bazadan o‘q-dori to‘ldirildi!",
+        survivorFoundToast: (count) =>
+          count >= 3
+            ? "3/3 fuqaro topildi! Bazadagi vertolyotga qayting!"
+            : `Fuqaro qutqarildi (${count}/3)!`,
+        shootBtn: "OTISH",
+        grenadeBtn: "GRANATA",
+        reloadBtn: "R",
+        victoryTitle: "Missiya bajarildi!",
+        victorySubtitle: "Vertolyot barcha fuqarolar bilan havoga ko‘tarildi!",
+        gameOverTitle: "Yiqildingiz!",
+        gameOverSubtitle: "Zombilar qurshovida qoldingiz — yana urinib ko‘ring!",
+        newRecord: "Yangi rekord!",
+        playAgain: "Qayta o‘ynash",
+        timeLabel: "Vaqt",
+        controlsHint: "WASD: yurish • Sichqoncha: otish • G / O‘ng tugma: granata • R: qayta o‘qlash",
+        shareTemplate: (timeStr, kills) =>
+          `just. 🧟 Zombi Qamalda 3 fuqaroni qutqarib, ${kills} zombini yengdim (${timeStr})!`,
+      },
+      zombieOps: {
+        title: "Zombi Ops: Antivirus",
+        shortDesc: "2 bobli 1-shaxsli 3D FPS hikoya: shahardan bazaga va laboratoriya portlashi!",
+        briefingSlides: [
+          {
+            tag: "01 / BOSHLANISH",
+            title: "Oddiy oqshom — halokatli xato",
+            body: "Sokin shahar oqshomida maxfiy laboratoriyadagi tajriba kutilmaganda nazoratdan chiqdi...",
+          },
+          {
+            tag: "02 / EPIDEMIYA",
+            title: "O‘likxonadan tarqalgan virus",
+            body: "O‘likxonada boshlangan noma’lum virus bir necha soatda butun shahar ko‘chalarini qamrab oldi.",
+          },
+          {
+            tag: "03 / OTRYAD",
+            title: "Siz — sobiq harbiysiz",
+            body: "Do‘stlaringiz bilan qurollanib, qamal ichidagi shaharni kesib o‘tishga qaror qildingiz.",
+          },
+          {
+            tag: "04 / MAQSAD",
+            title: "Harbiy Bazaga yetib boring!",
+            body: "Maktab, Shifoxona va Fabrika pistirmalaridan yorib o‘tib, shimoldagi Harbiy Bazaga kiring.",
+          },
+        ],
+        skipBtn: "O‘tkazib yuborish (Skip)",
+        nextSlideBtn: "Davom etish",
+        startMissionBtn: "Operatsiyani boshlash",
+        ch1Title: "1-BOB • Shahardan Bazaga",
+        ch1Obj: "Shimoldagi Harbiy Aviabazaga yetib boring!",
+        ch1ObjTowerLobby: "16-qavatli bino liftiga kiring!",
+        ch1ObjBriefing: "Aviabaza Shtab chodiriga (Briefing) boring!",
+        ch2Title: "2-BOB • Cho‘ldagi Laboratoriya",
+        ch2ObjBoss: "Mutant Boss zombini yenging!",
+        ch2ObjAntivirus: "Shisha kameradan Antivirusni [F] oling!",
+        ch2ObjC4: "Laboratoriya markaziga [F] C4 o‘rnating!",
+        ch2ObjEscape: "TEZ! Tashqaridagi vertolyotga qoching!",
+        baseTransitionTitle: "Aviabazadasiz!",
+        baseTransitionBody:
+          "10 kishilik maxsus guruh tayyor! O‘q-dori va jon to‘ldirildi — vertolyotga chiqing!",
+        baseContinueBtn: "Vertolyotga chiqish (2-bob)",
+        weaponAr: "Avtomat",
+        weaponPistol: "Pistolet",
+        weaponSniper: "Snayper",
+        exitBtn: "Chiqish",
+        elevatorPrompt: "[E] Eshikni yopib liftga chiqish",
+        ziplinePrompt: "[E] Arqondan o‘tish (Zipline)",
+        hatchPrompt: "[E] Pastga tushish (Chiqish)",
+        rooftopCounterLabel: "Tomni tozalash",
+        elevatorFloorLabel: "QAVAT",
+        mapBtn: "Xarita",
+        mapTitle: "Taktik Xarita (Shahardan Bazaga)",
+        bossLabel: "MUTANT BOSS",
+        c4TimerLabel: "C4 PORTLASH",
+        grabAntivirusPrompt: "[F] Antivirus namunani olish",
+        plantC4Prompt: "[F] C4 o‘rnatish",
+        bossAliveHint: "Avval Mutant Bossni yenging!",
+        landmarks: {
+          uy: "Start / Uy",
+          dokon: "Do‘kon ko‘chasi",
+          maktab: "Maktab hovlisi (!)",
+          koprik: "Ko‘prik chorrahasi",
+          tower: "16-qavatli Bino (!)",
+          shifoxona: "Shifoxona (!)",
+          fabrika: "Fabrika (!)",
+          blokpost: "Tashqi Blokpost",
+          baza: "Katta Harbiy Baza",
+        },
+        kapitanMarker: "KAPITAN — ERGASHING",
+        adsLabel: "ADS",
+        radioCallouts: {
+          start: "KAPITAN: Safga turing! Shahardan chiqish yo‘lini topamiz!",
+          blockedTurnRight: "KAPITAN: To‘g‘ridagi asosiy yo‘l to‘silgan, o‘ngdan aylanamiz!",
+          alleyTurnLeft: "KAPITAN: Chapga burilamiz — tor hovli yo‘lagidan kesib o‘tamiz!",
+          maktab: "BRAVO-2: Maktab hovlisidan to‘da chiqdi! O‘t oching!",
+          fabrika: "KAPITAN: Fabrika yonida ko‘plab dushman! Granata ishlating!",
+          towerHorde: "KAPITAN: To‘da kelyapti! 16-qavatli binoga, liftga!",
+          elevator1: "BRAVO-1: Eshik orqasidan zombilar urilyapti! Lift ishga tushdi!",
+          elevator2: "BRAVO-2: 16-qavatga ko‘tarilyapmiz — qurollarni tayyorlang!",
+          grappleAttached: "KAPITAN: Arqon bog‘landi! Avval narigi tomni [3] Snayper bilan tozalang!",
+          rooftopClear: "KAPITAN: Toza! Arqondan [E] o‘ting!",
+          descendNow: "KAPITAN: Lyukdan [E] pastga tushing — ko‘chadagi to‘dadan qutuldik!",
+          shifoxona: "BRAVO-1: Shifoxona maydonida pistirma! Qoplamani oling!",
+          blokpost: "KAPITAN: Oxirgi blokpost! Aviabaza ko‘rindi — oldinga!",
+          baza: "KAPITAN: Bazaga kirdik! To‘g‘ridagi Shtab chodiriga yuring!",
+        },
+        ch2Callouts: {
+          lobby: "KAPITAN: Markaziy eshik qulflangan! G‘arbiy Server xonasidan aylanamiz!",
+          server: "SWAT-1: Server xonasi tozalandi! Tibbiyot bo‘limiga o‘tamiz!",
+          medical: "KAPITAN: O‘likxona va Virusologiya qanoti oldinda — hushyor bo‘ling!",
+          virology: "SWAT-2: O‘ngda Markaziy Arena! Yorib kirishga tayyor!",
+          arena: "KAPITAN: MUTANT BOSS! Hamma birga o‘t ochsin!",
+          morgue: "KAPITAN: Shimoliy koridor ochildi! Antivirus omboriga yuring!",
+          vault: "KAPITAN: Antivirusni [F] olib, [F] C4 o‘rnating! 35s qochish yo‘li!",
+          escape: "KAPITAN: C4 o‘rnatildi! Yashil yo‘lak bo‘ylab tez vertolyotga!",
+        },
+        victoryTitle: "Antivirus qo‘lga kiritildi!",
+        victorySubtitle: "Laboratoriya portladi — vertolyot muvaffaqiyatli havoga ko‘tarildi!",
+        accuracyLabel: "Aniqlik",
+        gameOverTitle: "Operatsiya muvaffaqiyatsiz!",
+        gameOverTimeout: "C4 taymeri tugadi — laboratoriyadan chiqishga ulgurmadingiz!",
+        gameOverSlain: "Zombilar zarbasidan yiqildingiz!",
+        playAgain: "Qayta o‘ynash",
+        shareTemplate: (timeStr, kills) =>
+          `just. 🎖️ Zombi Ops: Antivirus 2-bobini ${timeStr} vaqtda (${kills} zombi) yakunladim!`,
+      },
     },
   },
   kaa: {
@@ -1021,6 +1272,145 @@ export const dictionaries: Record<Lang, Dictionary> = {
         controlsHint: "WASD / Strelkalar yamasa jolak boylap barmaq penen súriń",
         shareTemplate: (diffLabel, timeStr, moves) =>
           `just. 🌀 Labirint (${diffLabel}) oyınınan ${timeStr} waqıt hám ${moves} qádemde shıqtım!`,
+      },
+      zombie: {
+        title: "Zombi Qamal",
+        shortDesc: "3D qaladaǵı zombilerdi jeńip, áskeriy bazaǵa jarıp kiriń hám 3 puqaranı qutqarıń!",
+        mission1: "1-tapsırma: Áskeriy Bazaǵa jetip barıń!",
+        mission2: "2-tapsırma: 3 puqaranı qutqarıń!",
+        mission2Return: "Puqaralardı bazadaǵı vertolyotqa alıp keliń!",
+        hpLabel: "Jan",
+        ammoLabel: "Oq",
+        grenadeLabel: "Granata",
+        killsLabel: "Zombi",
+        survivorsLabel: "Puqara",
+        bestLabel: "Rekord",
+        reloadingTag: "Qayta oqlanbaqta...",
+        baseRefillToast: "Áskeriy Baza! Jan, oq hám +2 granata toltırıldı!",
+        crateRefillToast: "Bazadan oq-dári toltırıldı!",
+        survivorFoundToast: (count) =>
+          count >= 3
+            ? "3/3 puqara tabıldı! Bazadaǵı vertolyotqa qaytıń!"
+            : `Puqara qutqarıldı (${count}/3)!`,
+        shootBtn: "ATIW",
+        grenadeBtn: "GRANATA",
+        reloadBtn: "R",
+        victoryTitle: "Missiya orınlandı!",
+        victorySubtitle: "Vertolyot barlıq puqaralar menen aspanǵa kóterildi!",
+        gameOverTitle: "Jıǵıldıńız!",
+        gameOverSubtitle: "Zombiler qorshawında qaldıńız — jáne urınıp kóriń!",
+        newRecord: "Jańa rekord!",
+        playAgain: "Qayta oynaw",
+        timeLabel: "Waqıt",
+        controlsHint: "WASD: júriw • Tıshqansha: atıw • G / Oń túyme: granata • R: qayta oqlaw",
+        shareTemplate: (timeStr, kills) =>
+          `just. 🧟 Zombi Qamalda 3 puqaranı qutqarıp, ${kills} zombidi jeńdim (${timeStr})!`,
+      },
+      zombieOps: {
+        title: "Zombi Ops: Antivirus",
+        shortDesc: "2 baplı 1-shaxslı 3D FPS gúrriń: qaladan bazaǵa hám laboratoriya jarılıwı!",
+        briefingSlides: [
+          {
+            tag: "01 / BASLANIW",
+            title: "Ápiwayı aqsham — qáwipli qáte",
+            body: "Tınısh qala aqshamında jasırın laboratoriyadaǵı tájiriybe qadaǵalawdan shıǵıp ketti...",
+          },
+          {
+            tag: "02 / EPIDEMIYA",
+            title: "Ólikxanadan taralǵan virus",
+            body: "Ólikxanada baslanǵan belgisiz virus bir neshe saatta pútkil qala kóshelerin qaplap aldı.",
+          },
+          {
+            tag: "03 / OTRYAD",
+            title: "Siz — burınǵı áskersiz",
+            body: "Doslarıńız benen quraldanıp, qamal ishindegi qalanı kesip ótiwge sheshim qıldıńız.",
+          },
+          {
+            tag: "04 / MAQSET",
+            title: "Áskeriy Bazaǵa jetip barıń!",
+            body: "Mektep, Emlewxana hám Fabrika pistirmalarınan jarıp ótip, arqadaǵı Áskeriy Bazaǵa kiriń.",
+          },
+        ],
+        skipBtn: "Ótkerip jiberiw (Skip)",
+        nextSlideBtn: "Dawam etiw",
+        startMissionBtn: "Operaciyanı baslaw",
+        ch1Title: "1-BAP • Qaladan Bazaǵa",
+        ch1Obj: "Arqadaǵı Áskeriy Aviabazaǵa jetip barıń!",
+        ch1ObjTowerLobby: "16-qabatlı imarat liftine kiriń!",
+        ch1ObjBriefing: "Aviabaza Shtab shatırına (Briefing) barıń!",
+        ch2Title: "2-BAP • Shóldegi Laboratoriya",
+        ch2ObjBoss: "Mutant Boss zombidi jeńiń!",
+        ch2ObjAntivirus: "Shiyshe kameradan Antivirustı [F] alıń!",
+        ch2ObjC4: "Laboratoriya orayına [F] C4 ornatıń!",
+        ch2ObjEscape: "TEZ! Sırtqı vertolyotqa qashıń!",
+        baseTransitionTitle: "Aviabazadasız!",
+        baseTransitionBody:
+          "10 adamlıq arnawlı topar tayar! Oq-dári hám jan toltırıldı — vertolyotqa shıǵıń!",
+        baseContinueBtn: "Vertolyotqa shıǵıw (2-bap)",
+        weaponAr: "Avtomat",
+        weaponPistol: "Pistolet",
+        weaponSniper: "Snayper",
+        exitBtn: "Shıǵıw",
+        elevatorPrompt: "[E] Esikti jawıp liftke shıǵıw",
+        ziplinePrompt: "[E] Arqannan ótiw (Zipline)",
+        hatchPrompt: "[E] Tómenge túsiw (Shıǵıw)",
+        rooftopCounterLabel: "Tóbenni tazalaw",
+        elevatorFloorLabel: "QABAT",
+        mapBtn: "Karta",
+        mapTitle: "Taktik Karta (Qaladan Bazaǵa)",
+        bossLabel: "MUTANT BOSS",
+        c4TimerLabel: "C4 JARILIW",
+        grabAntivirusPrompt: "[F] Antivirus úlgisin alıw",
+        plantC4Prompt: "[F] C4 ornatıw",
+        bossAliveHint: "Dáslep Mutant Bosstı jeńiń!",
+        landmarks: {
+          uy: "Start / Úy",
+          dokon: "Dúkan kóshesi",
+          maktab: "Mektep háwlisi (!)",
+          koprik: "Kópir kóshesi",
+          tower: "16-qabatlı Imarat (!)",
+          shifoxona: "Emlewxana (!)",
+          fabrika: "Fabrika (!)",
+          blokpost: "Sırtqı Blokpost",
+          baza: "Úlken Áskeriy Baza",
+        },
+        kapitanMarker: "KAPITAN — ERSIŃ",
+        adsLabel: "ADS",
+        radioCallouts: {
+          start: "KAPITAN: Sapqa turıń! Qaladan shıǵıw jolın tabamız!",
+          blockedTurnRight: "KAPITAN: Tuwrıdaǵı tiykarǵı jol jabılǵan, ońnan aylanamız!",
+          alleyTurnLeft: "KAPITAN: Shepke burılamız — tar háwli jolaǵınan ótemiz!",
+          maktab: "BRAVO-2: Mektep háwlisinen toda shıqtı! Oq atıń!",
+          fabrika: "KAPITAN: Fabrika janında kóp dushpan! Granata qollanıń!",
+          towerHorde: "KAPITAN: Toda kiyatır! 16-qabatlı imaratqa, liftke!",
+          elevator1: "BRAVO-1: Esik artınan zombiler urıp atır! Lift júrdi!",
+          elevator2: "BRAVO-2: 16-qabatqa kóterilip atırmız — qurallardı tayarlań!",
+          grappleAttached: "KAPITAN: Arqan baylandı! Dáslep arǵı tóbenni [3] Snayper menen tazalań!",
+          rooftopClear: "KAPITAN: Taza! Arqannan [E] ótiń!",
+          descendNow: "KAPITAN: Lyuktan [E] tómenge túsiń — kóshedegi todadan qutıldıq!",
+          shifoxona: "BRAVO-1: Emlewxana maydanında pistirma! Qaplama alıń!",
+          blokpost: "KAPITAN: Sońǵı blokpost! Aviabaza kórindi — alǵa!",
+          baza: "KAPITAN: Bazaǵa kirdik! Tuwrıdaǵı Shtab shatırına júriń!",
+        },
+        ch2Callouts: {
+          lobby: "KAPITAN: Oraylıq esik qulplanǵan! Batıs Server bólmesinen aylanamız!",
+          server: "SWAT-1: Server bólmesi tazalandı! Medicina bólimine ótemiz!",
+          medical: "KAPITAN: Ólikxana hám Virusologiya qanatında saq bolıń!",
+          virology: "SWAT-2: Ońda Oraylıq Arena! Jarıp kiriwge tayar!",
+          arena: "KAPITAN: MUTANT BOSS! Hámme birge oq atsın!",
+          morgue: "KAPITAN: Arqa koridor ashıldı! Antivirus saqlawshısına júriń!",
+          vault: "KAPITAN: Antivirustı [F] alıp, [F] C4 ornatıń! 35s qashıw jolı!",
+          escape: "KAPITAN: C4 ornatıldı! Jasıl jolaq boylap tez vertolyotqa!",
+        },
+        victoryTitle: "Antivirus qolǵa kirgizildi!",
+        victorySubtitle: "Laboratoriya jarıldı — vertolyot tabıslı aspanǵa kóterildi!",
+        accuracyLabel: "Dállik",
+        gameOverTitle: "Operaciya áwmetsiz!",
+        gameOverTimeout: "C4 taymeri tamamlandı — laboratoriyadan shıǵıwǵa úlgermedińiz!",
+        gameOverSlain: "Zombiler soqqısınan jıǵıldıńız!",
+        playAgain: "Qayta oynaw",
+        shareTemplate: (timeStr, kills) =>
+          `just. 🎖️ Zombi Ops: Antivirus 2-babın ${timeStr} waqıtta (${kills} zombi) juwmaqladım!`,
       },
     },
   },

@@ -20,6 +20,8 @@ const KEYS = {
   mazeBestEasy: "just_maze_best_easy_v1",
   mazeBestMedium: "just_maze_best_medium_v1",
   mazeBestHard: "just_maze_best_hard_v1",
+  zombieBest: "just_zombie_best_v1",
+  zombieOpsBest: "just_zombie_ops_best_v1",
 };
 
 export function getSavedLang(): Lang {
@@ -500,5 +502,75 @@ export function saveBestMazeScore(
       window.localStorage.setItem(getMazeKey(diff), JSON.stringify(next));
     } catch {}
   }
+  return isNewRecord;
+}
+
+// Zombi Qamal best records (fastest completion time)
+export interface ZombieBestRecord {
+  bestTimeMs: number;
+  mostKills: number;
+  updatedAt: number;
+}
+
+export function getBestZombieScore(): ZombieBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.zombieBest);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ZombieBestRecord;
+    if (typeof parsed.bestTimeMs === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestZombieScore(timeMs: number, kills: number): boolean {
+  if (typeof window === "undefined") return false;
+  const current = getBestZombieScore();
+  const isNewRecord = !current || timeMs < current.bestTimeMs;
+  const next: ZombieBestRecord = {
+    bestTimeMs: current ? Math.min(current.bestTimeMs, timeMs) : timeMs,
+    mostKills: Math.max(current?.mostKills ?? 0, kills),
+    updatedAt: Date.now(),
+  };
+  try {
+    window.localStorage.setItem(KEYS.zombieBest, JSON.stringify(next));
+  } catch {}
+  return isNewRecord;
+}
+
+// Zombi Ops: Antivirus best records
+export interface ZombieOpsBestRecord {
+  bestTimeMs: number;
+  mostKills: number;
+  updatedAt: number;
+}
+
+export function getBestZombieOpsScore(): ZombieOpsBestRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(KEYS.zombieOpsBest);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ZombieOpsBestRecord;
+    if (typeof parsed.bestTimeMs === "number") return parsed;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestZombieOpsScore(timeMs: number, kills: number): boolean {
+  if (typeof window === "undefined") return false;
+  const current = getBestZombieOpsScore();
+  const isNewRecord = !current || timeMs < current.bestTimeMs;
+  const next: ZombieOpsBestRecord = {
+    bestTimeMs: current ? Math.min(current.bestTimeMs, timeMs) : timeMs,
+    mostKills: Math.max(current?.mostKills ?? 0, kills),
+    updatedAt: Date.now(),
+  };
+  try {
+    window.localStorage.setItem(KEYS.zombieOpsBest, JSON.stringify(next));
+  } catch {}
   return isNewRecord;
 }

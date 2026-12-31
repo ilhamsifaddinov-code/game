@@ -608,6 +608,51 @@ export default function HomePage() {
             </div>
           </div>
         </Link>
+
+        {/* Card 12: Zombi Ops: Antivirus (Unified 2-Chapter 3D FPS Game) */}
+        <Link
+          href="/games/zombie"
+          onClick={() => playClick()}
+          className="group flex flex-col overflow-hidden rounded-2xl border border-[#ECE7DF] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-[#FF7A18]/40 hover:shadow-[0_14px_30px_-10px_rgba(255,122,24,0.28)]"
+        >
+          <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#09090B] via-[#18181B] to-[#27272A] flex flex-col items-center justify-center border-b border-[#ECE7DF] p-4 text-white">
+            <span className="absolute top-3 left-3 rounded-full border border-[#FF7A18]/40 bg-[#FF7A18]/20 px-2.5 py-0.5 font-[family-name:var(--font-fredoka)] text-[10px] font-extrabold text-[#FF7A18]">
+              FPS • 2 BOB
+            </span>
+            <span className="absolute top-3 right-3 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-extrabold text-cyan-300">
+              3D
+            </span>
+            <svg viewBox="0 0 120 72" className="h-20 w-32 transition-transform duration-300 group-hover:scale-105" aria-hidden="true">
+              {/* Tactical Crosshair */}
+              <circle cx="60" cy="36" r="24" fill="none" stroke="rgba(255,122,24,0.45)" strokeWidth="2" strokeDasharray="6 4" />
+              <line x1="28" y1="36" x2="46" y2="36" stroke="#FF7A18" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="74" y1="36" x2="92" y2="36" stroke="#FF7A18" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="60" y1="8" x2="60" y2="22" stroke="#FF7A18" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="60" y1="50" x2="60" y2="64" stroke="#FF7A18" strokeWidth="2.5" strokeLinecap="round" />
+              {/* Glowing Antivirus Vial Center */}
+              <rect x="54" y="25" width="12" height="22" rx="3" fill="#06B6D4" stroke="#E0F2FE" strokeWidth="1.8" />
+              <rect x="56" y="21" width="8" height="4" rx="1" fill="#F4F4F5" />
+            </svg>
+            <span className="mt-1 font-[family-name:var(--font-fredoka)] text-base font-bold tracking-tight text-white">
+              {t.games.zombieOps.title}
+            </span>
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <h2 className="font-[family-name:var(--font-fredoka)] text-lg font-bold text-[#18181B]">
+              {t.games.zombieOps.title}
+            </h2>
+            <p className="mt-1 text-sm text-[#52525B] line-clamp-2">
+              {t.games.zombieOps.shortDesc}
+            </p>
+            <div className="mt-auto pt-4">
+              <span className="play-hover-pulse inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A18] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors group-hover:bg-[#EA6A0B]">
+                <Play className="h-4 w-4 fill-current" />
+                {t.playButton}
+              </span>
+            </div>
+          </div>
+        </Link>
       </div>
 
       {/* Minimal footer */}
